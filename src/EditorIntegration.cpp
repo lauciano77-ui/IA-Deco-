@@ -204,9 +204,11 @@ class $modify(IADecoEditorUI, EditorUI) {
             panel->addChild(drawing, 2);
 
             const float mapWidth = panelWidth - 48.f;
-            const float mapHeight = previewHeight - 18.f;
+            const float mapHeight = std::max(24.f, previewHeight - 18.f);
             const float layoutWidth = std::max(1.f, right - left);
             const float layoutHeight = std::max(1.f, top - bottom);
+            const float scaleX = mapWidth / 224.f;
+            const float scaleY = mapHeight / 76.f;
             const unsigned int stride = std::max(1u, (objectCount + 1199u) / 1200u);
             std::vector<iadeco::PreviewPoint> mappedObjects;
             mappedObjects.reserve(std::min(objectCount, 1200u));
@@ -219,19 +221,19 @@ class $modify(IADecoEditorUI, EditorUI) {
                     const float centerX = rect.origin.x + rect.size.width * 0.5f;
                     const float centerY = rect.origin.y + rect.size.height * 0.5f;
                     const iadeco::PreviewPoint point{
-                        10.f + ((centerX - left) / layoutWidth) * mapWidth,
-                        9.f + ((centerY - bottom) / layoutHeight) * mapHeight
+                        10.f + ((centerX - left) / layoutWidth) * 204.f,
+                        6.f + ((centerY - bottom) / layoutHeight) * 64.f
                     };
                     mappedObjects.push_back(point);
-                    drawing->drawDot({ point.x, point.y }, 1.55f, objectColor);
+                    drawing->drawDot({ point.x * scaleX + 4.f, point.y * scaleY + 5.f }, 1.45f, objectColor);
                 }
             }
 
             const auto suggestions = iadeco::buildDecorationPlan(mappedObjects, options);
             const auto marks = iadeco::buildPreviewMarks(suggestions, options);
-            const float accentWidth = 0.55f + options.effects * 0.95f;
+            const float accentWidth = 0.65f + options.effects * 1.0f;
             for (const auto& mark : marks) {
-                const CCPoint point{ mark.position.x, mark.position.y };
+                const CCPoint point{ mark.position.x * scaleX + 4.f, mark.position.y * scaleY + 5.f };
                 if (mark.flowing) {
                     // TIDAL WAVE-inspired flowing ribbons in the preview.
                     const float span = mark.size * 1.7f;
@@ -382,9 +384,10 @@ class $modify(IADecoEditorUI, EditorUI) {
         int created = 0;
         int candidateIndex = 0;
 
-        // Known built-in decorative object IDs:
-        // 97 = very small decorative gear, 134 = small diamond rod,
-        // 150 = pulsing cross, 157 = wavy decoration, 48 = fading cloud.
+        // Built-in decorative object IDs used by this beta:
+        // 97 = small gear accent, 134 = diamond detail,
+        // 150 = cross detail, 157 = flowing wave motif.
+        // Cloud objects are deliberately excluded so TIDAL does not become cloud-only.
         // createObject(..., false) uses Geometry Dash's normal editor undo path.
         for (float y = bottom + 24.f; y <= top - 18.f && created < maxObjects; y += spacing) {
             for (float x = left + 24.f; x <= right - 18.f && created < maxObjects; x += spacing) {
@@ -402,15 +405,13 @@ class $modify(IADecoEditorUI, EditorUI) {
                 int objectID = 157;
                 if (tidal) {
                     // Wave details dominate; clouds are only occasional atmosphere accents.
-                    switch (candidateIndex % 8) {
-                        case 0: objectID = 157; break; // wavy decoration
-                        case 1: objectID = 158; break; // left wave edge
-                        case 2: objectID = 159; break; // right wave edge
-                        case 3: objectID = 134; break; // diamond rod
-                        case 4: objectID = 53; break;  // pulsing diamond
-                        case 5: objectID = 157; break;
-                        case 6: objectID = 50; break;  // pulsing filled circle
-                        default: objectID = 48; break; // occasional fading cloud
+                    switch (candidateIndex % 6) {
+                        case 0: objectID = 157; break; // wave motif
+                        case 1: objectID = 134; break; // diamond detail
+                        case 2: objectID = 150; break; // cross detail
+                        case 3: objectID = 157; break; // repeat flowing motif
+                        case 4: objectID = 97; break;  // small gear accent
+                        default: objectID = 134; break;
                     }
                 } else {
                     // Dark, sharper decorative details with varied silhouettes.
