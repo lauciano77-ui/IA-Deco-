@@ -109,9 +109,15 @@ class $modify(IADecoEditorUI, EditorUI) {
         panel->setPosition({ 16.f, winSize.height - 128.f });
 
         const auto style = Mod::get()->getSettingValue<std::string>("style");
-        const float density = static_cast<float>(
+        const float density = std::clamp(static_cast<float>(
             Mod::get()->getSettingValue<double>("density")
-        );
+        ), 0.f, 1.f);
+        const float effects = std::clamp(static_cast<float>(
+            Mod::get()->getSettingValue<double>("effects")
+        ), 0.f, 1.f);
+        const float complexity = std::clamp(static_cast<float>(
+            Mod::get()->getSettingValue<double>("complexity")
+        ), 0.f, 1.f);
         const ccColor4F objectColor = style == "TIDAL WAVE-inspired"
             ? ccColor4F{ 0.20f, 0.82f, 1.00f, 0.95f }
             : ccColor4F{ 1.00f, 0.36f, 0.62f, 0.95f };
@@ -149,12 +155,17 @@ class $modify(IADecoEditorUI, EditorUI) {
 
             // First decoration-planning pass: find open cells in the schematic.
             // These markers are suggestions only; no game objects are inserted.
-            const float minimumDistance = 16.f - std::clamp(density, 0.f, 1.f) * 9.f;
-            for (int row = 0; row < 4; ++row) {
-                for (int column = 0; column < 11; ++column) {
+            const float minimumDistance = 16.f - density * 9.f;
+            const int gridRows = 3 + static_cast<int>(complexity * 3.f);
+            const int gridColumns = 8 + static_cast<int>(complexity * 6.f);
+            const float horizontalStep = 224.f / static_cast<float>(gridColumns - 1);
+            const float verticalStep = 76.f / static_cast<float>(gridRows - 1);
+            const float accentWidth = 0.55f + effects * 0.95f;
+            for (int row = 0; row < gridRows; ++row) {
+                for (int column = 0; column < gridColumns; ++column) {
                     const CCPoint candidate{
-                        18.f + static_cast<float>(column) * 22.f,
-                        18.f + static_cast<float>(row) * 24.f
+                        18.f + static_cast<float>(column) * horizontalStep,
+                        18.f + static_cast<float>(row) * verticalStep
                     };
 
                     float nearest = std::numeric_limits<float>::max();
@@ -173,7 +184,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                     drawing->drawSegment(
                         { candidate.x - 2.4f, candidate.y },
                         { candidate.x + 2.4f, candidate.y },
-                        0.8f,
+                        accentWidth,
                         suggestionColor
                     );
                     drawing->drawSegment(
@@ -195,7 +206,7 @@ class $modify(IADecoEditorUI, EditorUI) {
             "Open-space markers: " + std::to_string(suggestedCount) + "\n" +
             "Preset: " + style + "\n\n" +
             "Round dots show your layout. Small crosses show possible decoration areas. "
-            "Density changes how many open areas are suggested. "
+            "Density controls spacing, complexity controls planning detail, and effects controls accent strength. "
             "This is a planning preview only: GENERAR is not connected yet, "
             "and your level has not been modified.";
 
