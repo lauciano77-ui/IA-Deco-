@@ -161,22 +161,43 @@ class $modify(IADecoEditorUI, EditorUI) {
         auto griefThumb = CCSprite::create(
             (Mod::get()->getResourcesDir() / "grief.jpg").string().c_str()
         );
+        // Card backplates keep the two reference images visually separated.
+        auto griefCard = CCLayerColor::create(
+            ccc4(22, 13, 24, 255), panelWidth * 0.43f, 48.f
+        );
+        auto tidalCard = CCLayerColor::create(
+            ccc4(8, 26, 38, 255), panelWidth * 0.43f, 48.f
+        );
+        if (griefCard) {
+            griefCard->setPosition({ panelWidth * 0.055f, panelHeight - 130.f });
+            panel->addChild(griefCard, 6);
+        }
+        if (tidalCard) {
+            tidalCard->setPosition({ panelWidth * 0.515f, panelHeight - 130.f });
+            panel->addChild(tidalCard, 6);
+        }
+
         if (griefThumb) {
-            griefThumb->setPosition({ panelWidth * 0.27f, panelHeight - 105.f });
-            griefThumb->setScaleX(1.30f);
-            griefThumb->setScaleY(1.12f);
+            const auto size = griefThumb->getContentSize();
+            const float fitScale = std::min(
+                (panelWidth * 0.41f) / std::max(1.f, size.width),
+                43.f / std::max(1.f, size.height)
+            );
+            griefThumb->setPosition({ panelWidth * 0.27f, panelHeight - 106.f });
+            griefThumb->setScale(fitScale);
             panel->addChild(griefThumb, 8);
         } else {
             log::warn("IA-Deco: GRIEF reference thumbnail could not be loaded.");
         }
 
-        auto tidalThumb = CCSprite::create(
-            (Mod::get()->getResourcesDir() / "tidal-wave.jpg").string().c_str()
-        );
         if (tidalThumb) {
-            tidalThumb->setPosition({ panelWidth * 0.73f, panelHeight - 105.f });
-            tidalThumb->setScaleX(1.30f);
-            tidalThumb->setScaleY(1.12f);
+            const auto size = tidalThumb->getContentSize();
+            const float fitScale = std::min(
+                (panelWidth * 0.41f) / std::max(1.f, size.width),
+                43.f / std::max(1.f, size.height)
+            );
+            tidalThumb->setPosition({ panelWidth * 0.73f, panelHeight - 106.f });
+            tidalThumb->setScale(fitScale);
             panel->addChild(tidalThumb, 8);
         } else {
             log::warn("IA-Deco: TIDAL WAVE reference thumbnail could not be loaded.");
