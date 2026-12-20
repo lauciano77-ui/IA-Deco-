@@ -30,10 +30,10 @@ std::string makePreviewDescription(const Options& options) {
     std::ostringstream out;
     out << preset.name << "\n"
         << preset.description << "\n\n"
-        << "Density: " << clampPercent(options.density) << "%\n"
-        << "Effects: " << clampPercent(options.effects) << "%\n"
+        << "Object density: " << clampPercent(options.density) << "%\n"
+        << "Effects intensity: " << clampPercent(options.effects) << "%\n"
         << "Complexity: " << clampPercent(options.complexity) << "%\n\n"
-        << "Preview engine: not connected to the Geometry Dash editor yet.";
+        << "This is a settings preview only. The editor layout reader and decoration generator are not implemented yet.";
     return out.str();
 }
 
