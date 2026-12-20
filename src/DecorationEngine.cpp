@@ -56,6 +56,9 @@ std::vector<PreviewPoint> buildDecorationPlan(
     // margins here would reject almost every candidate on dense layouts.
     const float objectClearance = 5.5f - density * 1.5f;
     const float candidateClearance = 4.0f;
+    const float worldGap = 26.f;
+    const float worldWidth = std::max(1.f, options.layoutWidth);
+    const float worldHeight = std::max(1.f, options.layoutHeight);
     const int passes = 2;
 
     std::vector<PreviewPoint> suggestions;
@@ -99,8 +102,10 @@ std::vector<PreviewPoint> buildDecorationPlan(
                 for (const auto& point : suggestions) {
                     const float dx = point.x - candidate.x;
                     const float dy = point.y - candidate.y;
-                    if (dx * dx + dy * dy <
-                        candidateClearance * candidateClearance) {
+                    const float worldDx = dx * worldWidth / 204.f;
+                    const float worldDy = dy * worldHeight / 64.f;
+                    if (dx * dx + dy * dy < candidateClearance * candidateClearance ||
+                        worldDx * worldDx + worldDy * worldDy < worldGap * worldGap) {
                         blocked = true;
                         break;
                     }
