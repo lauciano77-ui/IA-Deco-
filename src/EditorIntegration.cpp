@@ -32,7 +32,11 @@ class $modify(IADecoEditorUI, EditorUI) {
             return true;
         }
 
-        sprite->setScale(0.18f);
+        const auto ozzySize = sprite->getContentSize();
+        const float ozzyScale = 36.f / std::max(
+            1.f, std::max(ozzySize.width, ozzySize.height)
+        );
+        sprite->setScale(ozzyScale);
         auto button = CCMenuItemSpriteExtra::create(
             sprite,
             this,
