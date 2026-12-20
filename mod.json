@@ -61,7 +61,8 @@
   "resources": {
     "files": [
       "resources/grief.jpg",
-      "resources/tidal-wave.jpg"
+      "resources/tidal-wave.jpg",
+      "resources/ozzy.jpg"
     ]
   }
 }
