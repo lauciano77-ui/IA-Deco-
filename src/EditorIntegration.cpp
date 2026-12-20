@@ -9,6 +9,30 @@
 
 using namespace geode::prelude;
 
+// Keep generated objects grouped into one native editor undo step. This helper
+// is intentionally not called until the generator has a verified object plan.
+namespace {
+    void registerGeneratedObjectsUndo(
+        LevelEditorLayer* editor,
+        cocos2d::CCArray* generatedObjects
+    ) {
+        if (!editor || !generatedObjects || generatedObjects->count() == 0) {
+            return;
+        }
+
+        auto undo = UndoObject::createWithArray(
+            generatedObjects,
+            UndoCommand::New
+        );
+        if (!undo) {
+            log::warn("IA-Deco: could not create an undo record for generated objects.");
+            return;
+        }
+
+        editor->addToUndoList(undo, false);
+    }
+}
+
 // IA-Deco editor entry point. The preview is read-only: it never changes,
 // moves, or deletes the player's original level objects.
 class $modify(IADecoEditorUI, EditorUI) {
