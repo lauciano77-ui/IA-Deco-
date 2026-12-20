@@ -44,9 +44,15 @@ std::vector<PreviewPoint> buildDecorationPlan(
 ) {
     const float density = std::clamp(options.density, 0.f, 1.f);
     const float complexity = std::clamp(options.complexity, 0.f, 1.f);
-    const float minimumDistance = 16.f - density * 9.f;
-    const int rows = 3 + static_cast<int>(complexity * 3.f);
-    const int columns = 8 + static_cast<int>(complexity * 6.f);
+    const bool tidal = options.style == Style::TidalWaveInspired;
+
+    // GRIEF favors a tighter, more regular detail grid. TIDAL WAVE uses
+    // slightly wider spacing and a subtle wave-shaped planning rhythm.
+    const float minimumDistance = tidal
+        ? 18.f - density * 8.f
+        : 16.f - density * 9.f;
+    const int rows = (tidal ? 3 : 4) + static_cast<int>(complexity * 2.f);
+    const int columns = (tidal ? 7 : 8) + static_cast<int>(complexity * (tidal ? 5.f : 6.f));
     const float horizontalStep = 224.f / static_cast<float>(columns - 1);
     const float verticalStep = 76.f / static_cast<float>(rows - 1);
 
@@ -55,9 +61,12 @@ std::vector<PreviewPoint> buildDecorationPlan(
 
     for (int row = 0; row < rows; ++row) {
         for (int column = 0; column < columns; ++column) {
+            const float waveOffset = tidal
+                ? std::sin(static_cast<float>(column) * 0.72f + static_cast<float>(row) * 0.55f) * 2.8f
+                : 0.f;
             const PreviewPoint candidate{
                 18.f + static_cast<float>(column) * horizontalStep,
-                18.f + static_cast<float>(row) * verticalStep
+                18.f + static_cast<float>(row) * verticalStep + waveOffset
             };
 
             bool hasNearbyObject = false;
