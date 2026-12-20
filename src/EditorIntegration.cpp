@@ -2,13 +2,14 @@
 #include <Geode/modify/EditorUI.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <string>
 
 using namespace geode::prelude;
 
-// IA-Deco editor entry point. This analysis is read-only: it never changes
-// or deletes the player's existing level objects.
+// IA-Deco editor entry point. The preview is a separate, read-only mini-map:
+// it never changes, moves, or deletes the player's original level objects.
 class $modify(IADecoEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) {
@@ -43,6 +44,12 @@ class $modify(IADecoEditorUI, EditorUI) {
     }
 
     void onIADecoEditorButton(CCObject*) {
+        // Pressing the button again closes the mini-map.
+        if (auto existing = this->getChildByID("ia-deco-preview-panel"_spr)) {
+            this->removeChild(existing, true);
+            return;
+        }
+
         auto editor = LevelEditorLayer::get();
         auto objects = editor ? editor->getAllObjects() : nullptr;
         const auto objectCount = objects ? objects->count() : 0;
@@ -53,7 +60,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         float top = std::numeric_limits<float>::lowest();
 
         if (objects) {
-            for (unsigned int i = 0; i < objects->count(); ++i) {
+            for (unsigned int i = 0; i < objectCount; ++i) {
                 auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
                 if (!object) continue;
 
@@ -65,29 +72,57 @@ class $modify(IADecoEditorUI, EditorUI) {
             }
         }
 
-        const auto style = Mod::get()->getSettingValue<std::string>("style");
-        const auto density = Mod::get()->getSettingValue<double>("density");
-        const auto effects = Mod::get()->getSettingValue<double>("effects");
-        const auto complexity = Mod::get()->getSettingValue<double>("complexity");
-
-        std::string bounds = "Layout bounds: not available";
-        if (objectCount > 0) {
-            bounds =
-                "Layout width: " + std::to_string(static_cast<int>(right - left)) + " units\n" +
-                "Layout height: " + std::to_string(static_cast<int>(top - bottom)) + " units";
+        // A compact schematic panel, positioned away from the editor button.
+        auto panel = CCLayerColor::create(ccc4(8, 13, 27, 225), 260.f, 112.f);
+        if (!panel) {
+            FLAlertLayer::create("IA-Deco", "Could not create the layout preview panel.", "OK")->show();
+            return;
         }
 
-        std::string message =
-            "EDITOR LAYOUT ANALYSIS\n"
-            "Objects detected: " + std::to_string(objectCount) + "\n" +
-            bounds + "\n\n" +
-            "Preset: " + style + "\n" +
-            "Density: " + std::to_string(static_cast<int>(density * 100.0)) + "%\n" +
-            "Effects: " + std::to_string(static_cast<int>(effects * 100.0)) + "%\n" +
-            "Complexity: " + std::to_string(static_cast<int>(complexity * 100.0)) + "%\n\n" +
-            "Read-only analysis: your layout has not been modified. "
-            "Visual preview and decoration generation are still in development.";
+        panel->setID("ia-deco-preview-panel"_spr);
+        panel->setAnchorPoint({ 0.f, 0.f });
+        const auto winSize = CCDirector::sharedDirector()->getWinSize();
+        panel->setPosition({ 16.f, winSize.height - 128.f });
 
-        FLAlertLayer::create("IA-Deco | Layout", message, "OK")->show();
+        auto drawing = CCDrawNode::create();
+        if (drawing) {
+            panel->addChild(drawing, 1);
+
+            const auto style = Mod::get()->getSettingValue<std::string>("style");
+            const ccColor4F pointColor = style == "TIDAL WAVE-inspired"
+                ? ccColor4F{ 0.20f, 0.82f, 1.00f, 0.95f }
+                : ccColor4F{ 1.00f, 0.36f, 0.62f, 0.95f };
+
+            const float layoutWidth = std::max(1.f, right - left);
+            const float layoutHeight = std::max(1.f, top - bottom);
+            // Cap work on very large levels while preserving the full layout shape.
+            const unsigned int stride = std::max(1u, (objectCount + 1199u) / 1200u);
+
+            if (objects && objectCount > 0) {
+                for (unsigned int i = 0; i < objectCount; i += stride) {
+                    auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
+                    if (!object) continue;
+
+                    const auto rect = object->getObjectRect();
+                    const float centerX = rect.origin.x + rect.size.width * 0.5f;
+                    const float centerY = rect.origin.y + rect.size.height * 0.5f;
+                    const float x = 10.f + ((centerX - left) / layoutWidth) * 240.f;
+                    const float y = 10.f + ((centerY - bottom) / layoutHeight) * 92.f;
+                    drawing->drawDot({ x, y }, 1.8f, pointColor);
+                }
+            }
+        }
+
+        this->addChild(panel, 1001);
+
+        std::string message =
+            "A read-only mini-map of your current editor layout is now open.\n\n"
+            "Objects detected: " + std::to_string(objectCount) + "\n" +
+            "Preset: " + Mod::get()->getSettingValue<std::string>("style") + "\n\n" +
+            "Tap the IA-Deco button again to close the mini-map. "
+            "This is a layout-shape preview, not generated decoration yet. "
+            "Your level has not been modified.";
+
+        FLAlertLayer::create("IA-Deco | Layout preview", message, "OK")->show();
     }
 };
