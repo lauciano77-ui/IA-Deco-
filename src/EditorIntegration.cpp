@@ -4,39 +4,14 @@
 #include "DecorationEngine.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <limits>
 #include <string>
 #include <vector>
 
 using namespace geode::prelude;
 
-// Keep generated objects grouped into one native editor undo step. This helper
-// is intentionally not called until the generator has a verified object plan.
-namespace {
-    void registerGeneratedObjectsUndo(
-        LevelEditorLayer* editor,
-        cocos2d::CCArray* generatedObjects
-    ) {
-        if (!editor || !generatedObjects || generatedObjects->count() == 0) {
-            return;
-        }
-
-        auto undo = UndoObject::createWithArray(
-            generatedObjects,
-            UndoCommand::New
-        );
-        if (!undo) {
-            log::warn("IA-Deco: could not create an undo record for generated objects.");
-            return;
-        }
-
-        editor->addToUndoList(undo, false);
-    }
-}
-
-// IA-Deco editor entry point. The preview is read-only: it never changes,
-// moves, or deletes the player's original level objects.
+// IA-Deco editor panel: a custom, mobile-friendly layout inspired by the
+// workflow of auto-decoration tools. The preview remains read-only.
 class $modify(IADecoEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) {
@@ -57,9 +32,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         button->setID("ia-deco-editor-button"_spr);
 
         auto menu = CCMenu::create();
-        if (!menu) {
-            return true;
-        }
+        if (!menu) return true;
 
         menu->addChild(button);
         const auto winSize = CCDirector::sharedDirector()->getWinSize();
@@ -71,7 +44,6 @@ class $modify(IADecoEditorUI, EditorUI) {
     }
 
     void onIADecoEditorButton(CCObject*) {
-        // Pressing the button again closes the mini-map.
         if (auto existing = this->getChildByID("ia-deco-preview-panel"_spr)) {
             this->removeChild(existing, true);
             return;
@@ -79,7 +51,7 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         auto editor = LevelEditorLayer::get();
         auto objects = editor ? editor->getAllObjects() : nullptr;
-        const auto objectCount = objects ? objects->count() : 0;
+        const unsigned int objectCount = objects ? objects->count() : 0;
 
         float left = std::numeric_limits<float>::max();
         float right = std::numeric_limits<float>::lowest();
@@ -90,7 +62,6 @@ class $modify(IADecoEditorUI, EditorUI) {
             for (unsigned int i = 0; i < objectCount; ++i) {
                 auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
                 if (!object) continue;
-
                 const auto rect = object->getObjectRect();
                 left = std::min(left, rect.origin.x);
                 right = std::max(right, rect.origin.x + rect.size.width);
@@ -99,37 +70,109 @@ class $modify(IADecoEditorUI, EditorUI) {
             }
         }
 
-        auto panel = CCLayerColor::create(ccc4(8, 13, 27, 235), 260.f, 112.f);
+        const auto winSize = CCDirector::sharedDirector()->getWinSize();
+        const float panelWidth = std::min(330.f, winSize.width - 24.f);
+        const float panelHeight = std::min(258.f, winSize.height - 30.f);
+        auto panel = CCLayerColor::create(ccc4(8, 13, 27, 248), panelWidth, panelHeight);
         if (!panel) {
-            FLAlertLayer::create("IA-Deco", "Could not create the layout preview panel.", "OK")->show();
+            FLAlertLayer::create("IA-Deco", "Could not create the decoration panel.", "OK")->show();
             return;
         }
 
         panel->setID("ia-deco-preview-panel"_spr);
         panel->setAnchorPoint({ 0.f, 0.f });
-        const auto winSize = CCDirector::sharedDirector()->getWinSize();
-        panel->setPosition({ 16.f, winSize.height - 128.f });
+        panel->setPosition({ 12.f, (winSize.height - panelHeight) * 0.5f });
 
         const auto style = Mod::get()->getSettingValue<std::string>("style");
+        const bool tidal = style == "TIDAL WAVE-inspired";
         iadeco::Options options;
-        options.style = style == "TIDAL WAVE-inspired"
-            ? iadeco::Style::TidalWaveInspired
-            : iadeco::Style::GriefInspired;
+        options.style = tidal ? iadeco::Style::TidalWaveInspired : iadeco::Style::GriefInspired;
         options.density = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f);
         options.effects = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("effects")), 0.f, 1.f);
         options.complexity = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("complexity")), 0.f, 1.f);
-        const ccColor4F objectColor = style == "TIDAL WAVE-inspired"
+
+        const ccColor3B accent = tidal ? ccc3(40, 205, 235) : ccc3(245, 75, 135);
+        const ccColor4F objectColor = tidal
             ? ccColor4F{ 0.20f, 0.82f, 1.00f, 0.95f }
             : ccColor4F{ 1.00f, 0.36f, 0.62f, 0.95f };
-        const ccColor4F suggestionColor = style == "TIDAL WAVE-inspired"
+        const ccColor4F suggestionColor = tidal
             ? ccColor4F{ 0.45f, 1.00f, 0.82f, 0.95f }
             : ccColor4F{ 1.00f, 0.78f, 0.30f, 0.95f };
+
+        // Header and section labels.
+        auto title = CCLabelBMFont::create("IA-DECO", "bigFont.fnt");
+        if (title) {
+            title->setAnchorPoint({ 0.f, 0.5f });
+            title->setPosition({ 14.f, panelHeight - 22.f });
+            title->setScale(0.62f);
+            title->setColor(accent);
+            panel->addChild(title, 5);
+        }
+
+        auto subtitle = CCLabelBMFont::create("AUTO DECORATION STUDIO", "goldFont.fnt");
+        if (subtitle) {
+            subtitle->setAnchorPoint({ 0.f, 0.5f });
+            subtitle->setPosition({ 112.f, panelHeight - 22.f });
+            subtitle->setScale(0.34f);
+            subtitle->setColor(ccc3(190, 205, 225));
+            panel->addChild(subtitle, 5);
+        }
+
+        auto styleLabel = CCLabelBMFont::create("SELECT A STYLE", "goldFont.fnt");
+        if (styleLabel) {
+            styleLabel->setAnchorPoint({ 0.f, 0.5f });
+            styleLabel->setPosition({ 15.f, panelHeight - 52.f });
+            styleLabel->setScale(0.42f);
+            styleLabel->setColor(ccc3(220, 230, 245));
+            panel->addChild(styleLabel, 5);
+        }
+
+        // Two selectable style cards.
+        auto styleMenu = CCMenu::create();
+        styleMenu->setPosition({ 0.f, 0.f });
+        auto griefLabel = CCLabelBMFont::create(
+            tidal ? "GRIEF" : "[ GRIEF ]", "bigFont.fnt"
+        );
+        auto tidalLabel = CCLabelBMFont::create(
+            tidal ? "[ TIDAL WAVE ]" : "TIDAL WAVE", "bigFont.fnt"
+        );
+        if (griefLabel && tidalLabel) {
+            griefLabel->setScale(0.42f);
+            tidalLabel->setScale(0.42f);
+            griefLabel->setColor(tidal ? ccc3(175, 185, 205) : ccc3(255, 115, 165));
+            tidalLabel->setColor(tidal ? ccc3(90, 225, 245) : ccc3(175, 185, 205));
+            auto griefButton = CCMenuItemLabel::create(
+                griefLabel, this, menu_selector(IADecoEditorUI::onIADecoGrief)
+            );
+            auto tidalButton = CCMenuItemLabel::create(
+                tidalLabel, this, menu_selector(IADecoEditorUI::onIADecoTidal)
+            );
+            griefButton->setPosition({ panelWidth * 0.27f, panelHeight - 78.f });
+            tidalButton->setPosition({ panelWidth * 0.73f, panelHeight - 78.f });
+            styleMenu->addChild(griefButton);
+            styleMenu->addChild(tidalButton);
+        }
+        panel->addChild(styleMenu, 10);
+
+        // Framed miniature preview area.
+        const float previewY = 75.f;
+        const float previewHeight = panelHeight - 116.f;
+        auto previewFrame = CCLayerColor::create(
+            ccc4(3, 7, 17, 255), panelWidth - 28.f, previewHeight
+        );
+        if (previewFrame) {
+            previewFrame->setPosition({ 14.f, previewY });
+            panel->addChild(previewFrame, 1);
+        }
 
         auto drawing = CCDrawNode::create();
         unsigned int suggestedCount = 0;
         if (drawing) {
-            panel->addChild(drawing, 1);
+            drawing->setPosition({ 14.f, previewY });
+            panel->addChild(drawing, 2);
 
+            const float mapWidth = panelWidth - 48.f;
+            const float mapHeight = previewHeight - 18.f;
             const float layoutWidth = std::max(1.f, right - left);
             const float layoutHeight = std::max(1.f, top - bottom);
             const unsigned int stride = std::max(1u, (objectCount + 1199u) / 1200u);
@@ -140,53 +183,96 @@ class $modify(IADecoEditorUI, EditorUI) {
                 for (unsigned int i = 0; i < objectCount; i += stride) {
                     auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
                     if (!object) continue;
-
                     const auto rect = object->getObjectRect();
                     const float centerX = rect.origin.x + rect.size.width * 0.5f;
                     const float centerY = rect.origin.y + rect.size.height * 0.5f;
                     const iadeco::PreviewPoint point{
-                        10.f + ((centerX - left) / layoutWidth) * 240.f,
-                        10.f + ((centerY - bottom) / layoutHeight) * 92.f
+                        10.f + ((centerX - left) / layoutWidth) * mapWidth,
+                        9.f + ((centerY - bottom) / layoutHeight) * mapHeight
                     };
                     mappedObjects.push_back(point);
-                    drawing->drawDot({ point.x, point.y }, 1.7f, objectColor);
+                    drawing->drawDot({ point.x, point.y }, 1.55f, objectColor);
                 }
             }
 
-            // The planner calculates suggestions separately from rendering.
-            // It remains read-only and does not create Geometry Dash objects.
             const auto suggestions = iadeco::buildDecorationPlan(mappedObjects, options);
             const float accentWidth = 0.55f + options.effects * 0.95f;
             for (const auto& candidate : suggestions) {
                 const CCPoint point{ candidate.x, candidate.y };
                 drawing->drawSegment(
-                    { point.x - 2.4f, point.y },
-                    { point.x + 2.4f, point.y },
-                    accentWidth,
-                    suggestionColor
+                    { point.x - 2.1f, point.y }, { point.x + 2.1f, point.y },
+                    accentWidth, suggestionColor
                 );
                 drawing->drawSegment(
-                    { point.x, point.y - 2.4f },
-                    { point.x, point.y + 2.4f },
-                    accentWidth,
-                    suggestionColor
+                    { point.x, point.y - 2.1f }, { point.x, point.y + 2.1f },
+                    accentWidth, suggestionColor
                 );
             }
             suggestedCount = static_cast<unsigned int>(suggestions.size());
         }
 
+        auto stats = CCLabelBMFont::create(
+            ("LAYOUT: " + std::to_string(objectCount) +
+             " OBJECTS   |   " + std::to_string(suggestedCount) + " SUGGESTIONS").c_str(),
+            "goldFont.fnt"
+        );
+        if (stats) {
+            stats->setAnchorPoint({ 0.f, 0.5f });
+            stats->setPosition({ 15.f, 57.f });
+            stats->setScale(0.32f);
+            stats->setColor(ccc3(175, 195, 220));
+            panel->addChild(stats, 5);
+        }
+
+        auto generateMenu = CCMenu::create();
+        generateMenu->setPosition({ 0.f, 0.f });
+        auto generateLabel = CCLabelBMFont::create("GENERAR", "bigFont.fnt");
+        if (generateLabel) {
+            generateLabel->setScale(0.52f);
+            generateLabel->setColor(ccc3(255, 255, 255));
+            auto generateButton = CCMenuItemLabel::create(
+                generateLabel, this, menu_selector(IADecoEditorUI::onIADecoGenerate)
+            );
+            generateButton->setPosition({ panelWidth * 0.5f, 27.f });
+            generateMenu->addChild(generateButton);
+        }
+        panel->addChild(generateMenu, 10);
+
+        auto footer = CCLabelBMFont::create("PREVIEW MODE  |  LEVEL NOT MODIFIED", "goldFont.fnt");
+        if (footer) {
+            footer->setAnchorPoint({ 0.5f, 0.5f });
+            footer->setPosition({ panelWidth * 0.5f, 9.f });
+            footer->setScale(0.27f);
+            footer->setColor(ccc3(120, 145, 175));
+            panel->addChild(footer, 5);
+        }
+
         this->addChild(panel, 1001);
+    }
 
-        std::string message =
-            "READ-ONLY DECORATION PLAN\n\n"
-            "Objects detected: " + std::to_string(objectCount) + "\n" +
-            "Open-space markers: " + std::to_string(suggestedCount) + "\n" +
-            "Preset: " + style + "\n\n" +
-            "Round dots show your layout. Small crosses show possible decoration areas. "
-            "Density controls spacing, complexity controls planning detail, and effects controls accent strength. "
-            "This is a planning preview only: GENERAR is not connected yet, "
-            "and your level has not been modified.";
+    void refreshPanel() {
+        if (auto existing = this->getChildByID("ia-deco-preview-panel"_spr)) {
+            this->removeChild(existing, true);
+        }
+        this->onIADecoEditorButton(nullptr);
+    }
 
-        FLAlertLayer::create("IA-Deco | Style preview", message, "OK")->show();
+    void onIADecoGrief(CCObject*) {
+        Mod::get()->setSettingValue<std::string>("style", "GRIEF-inspired");
+        this->refreshPanel();
+    }
+
+    void onIADecoTidal(CCObject*) {
+        Mod::get()->setSettingValue<std::string>("style", "TIDAL WAVE-inspired");
+        this->refreshPanel();
+    }
+
+    void onIADecoGenerate(CCObject*) {
+        FLAlertLayer::create(
+            "IA-Deco | GENERAR",
+            "The style preview is ready, but real object generation is still being developed. "
+            "Your level has not been changed.",
+            "OK"
+        )->show();
     }
 };
