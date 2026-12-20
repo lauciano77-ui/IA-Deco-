@@ -53,8 +53,11 @@ std::vector<PreviewPoint> buildDecorationPlan(
         : 16.f - density * 9.f;
     const int rows = (tidal ? 3 : 4) + static_cast<int>(complexity * 2.f);
     const int columns = (tidal ? 7 : 8) + static_cast<int>(complexity * (tidal ? 5.f : 6.f));
-    const float horizontalStep = 224.f / static_cast<float>(columns - 1);
-    const float verticalStep = 76.f / static_cast<float>(rows - 1);
+    // Preview coordinates use a fixed 224 x 76 logical canvas.
+    // Keep every suggestion inside that canvas so marks cannot spill out
+    // of the miniature preview on narrow mobile screens.
+    const float horizontalStep = 204.f / static_cast<float>(columns - 1);
+    const float verticalStep = 54.f / static_cast<float>(rows - 1);
 
     std::vector<PreviewPoint> suggestions;
     suggestions.reserve(static_cast<size_t>(rows * columns));
@@ -65,8 +68,8 @@ std::vector<PreviewPoint> buildDecorationPlan(
                 ? std::sin(static_cast<float>(column) * 0.72f + static_cast<float>(row) * 0.55f) * 2.8f
                 : 0.f;
             const PreviewPoint candidate{
-                18.f + static_cast<float>(column) * horizontalStep,
-                18.f + static_cast<float>(row) * verticalStep + waveOffset
+                10.f + static_cast<float>(column) * horizontalStep,
+                8.f + static_cast<float>(row) * verticalStep + waveOffset
             };
 
             bool hasNearbyObject = false;
