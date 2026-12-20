@@ -8,7 +8,7 @@
   "name": "IA-Deco",
   "version": "0.2.0",
   "developer": "luciiigd",
-  "description": "Experimental assisted decoration toolkit for Geometry Dash 2.2091.",
+  "description": "Experimental assisted decoration toolkit for Geometry Dash 2.2091, featuring the Ozzy editor shortcut.",
   "settings": {
     "style-title": {
       "type": "title",
