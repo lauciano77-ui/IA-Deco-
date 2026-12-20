@@ -148,42 +148,38 @@ class $modify(IADecoEditorUI, EditorUI) {
             auto tidalButton = CCMenuItemLabel::create(
                 tidalLabel, this, menu_selector(IADecoEditorUI::onIADecoTidal)
             );
-            griefButton->setPosition({ panelWidth * 0.27f, panelHeight - 83.f });
-            tidalButton->setPosition({ panelWidth * 0.73f, panelHeight - 83.f });
+            griefButton->setPosition({ panelWidth * 0.27f, panelHeight - 65.f });
+            tidalButton->setPosition({ panelWidth * 0.73f, panelHeight - 65.f });
             styleMenu->addChild(griefButton);
             styleMenu->addChild(tidalButton);
         }
         panel->addChild(styleMenu, 10);
 
-        // Draw actual miniature preset artwork on each card (no missing texture assets).
-        auto griefThumb = CCDrawNode::create();
+        // Load the user's actual reference artwork from the mod resources.
+        // Images are intentionally displayed as thumbnails, not approximated
+        // with placeholder lines or symbols.
+        auto griefThumb = CCSprite::create(
+            (Mod::get()->getResourcesDir() / "grief.jpg").string().c_str()
+        );
         if (griefThumb) {
-            griefThumb->setPosition({ panelWidth * 0.27f, panelHeight - 57.f });
-            const ccColor4F pink{ 1.00f, 0.32f, 0.58f, 1.00f };
-            for (int i = 0; i < 3; ++i) {
-                const float x = (static_cast<float>(i) - 1.f) * 13.f;
-                griefThumb->drawSegment({ x - 7.f, -5.f }, { x, 7.f }, 2.0f, pink);
-                griefThumb->drawSegment({ x, 7.f }, { x + 7.f, -5.f }, 2.0f, pink);
-                griefThumb->drawSegment({ x + 7.f, -5.f }, { x - 7.f, -5.f }, 2.0f, pink);
-            }
-            griefThumb->drawDot({ 0.f, 0.f }, 2.2f, ccColor4F{ 1.f, 0.82f, 0.9f, 1.f });
+            griefThumb->setPosition({ panelWidth * 0.27f, panelHeight - 105.f });
+            griefThumb->setScaleX(1.30f);
+            griefThumb->setScaleY(1.12f);
             panel->addChild(griefThumb, 8);
+        } else {
+            log::warn("IA-Deco: GRIEF reference thumbnail could not be loaded.");
         }
 
-        auto tidalThumb = CCDrawNode::create();
+        auto tidalThumb = CCSprite::create(
+            (Mod::get()->getResourcesDir() / "tidal-wave.jpg").string().c_str()
+        );
         if (tidalThumb) {
-            tidalThumb->setPosition({ panelWidth * 0.73f, panelHeight - 57.f });
-            const ccColor4F aqua{ 0.25f, 0.90f, 1.00f, 1.00f };
-            CCPoint previous{ -25.f, 0.f };
-            for (int i = 1; i <= 10; ++i) {
-                const float t = static_cast<float>(i) / 10.f;
-                CCPoint next{ -25.f + t * 50.f, std::sin(t * 6.28318f) * 7.f };
-                tidalThumb->drawSegment(previous, next, 2.2f, aqua);
-                previous = next;
-            }
-            tidalThumb->drawDot({ -18.f, 7.f }, 2.f, ccColor4F{ 0.55f, 1.f, 0.85f, 1.f });
-            tidalThumb->drawDot({ 18.f, -7.f }, 2.f, ccColor4F{ 0.55f, 1.f, 0.85f, 1.f });
+            tidalThumb->setPosition({ panelWidth * 0.73f, panelHeight - 105.f });
+            tidalThumb->setScaleX(1.30f);
+            tidalThumb->setScaleY(1.12f);
             panel->addChild(tidalThumb, 8);
+        } else {
+            log::warn("IA-Deco: TIDAL WAVE reference thumbnail could not be loaded.");
         }
 
         // Framed miniature preview area, separated from the preset cards.
