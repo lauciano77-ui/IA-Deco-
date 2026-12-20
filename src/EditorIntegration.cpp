@@ -400,7 +400,9 @@ class $modify(IADecoEditorUI, EditorUI) {
             right = std::max(right, r);
             bottom = std::min(bottom, b);
             top = std::max(top, t);
-            blockedRects.push_back({ l - 10.f, r + 10.f, b - 10.f, t + 10.f });
+            // Keep a small safety margin; the previous 10-unit padding
+            // rejected nearly every planned point on compact layouts.
+            blockedRects.push_back({ l - 2.5f, r + 2.5f, b - 2.5f, t + 2.5f });
 
             if (i % stride == 0) {
                 const float cx = (l + r) * 0.5f;
