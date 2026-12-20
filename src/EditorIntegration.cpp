@@ -4,6 +4,7 @@
 #include "DecorationEngine.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <string>
 #include <vector>
@@ -71,8 +72,8 @@ class $modify(IADecoEditorUI, EditorUI) {
         }
 
         const auto winSize = CCDirector::sharedDirector()->getWinSize();
-        const float panelWidth = std::min(330.f, winSize.width - 24.f);
-        const float panelHeight = std::min(258.f, winSize.height - 30.f);
+        const float panelWidth = std::min(380.f, winSize.width - 24.f);
+        const float panelHeight = std::min(310.f, winSize.height - 30.f);
         auto panel = CCLayerColor::create(ccc4(8, 13, 27, 248), panelWidth, panelHeight);
         if (!panel) {
             FLAlertLayer::create("IA-Deco", "Could not create the decoration panel.", "OK")->show();
@@ -147,16 +148,47 @@ class $modify(IADecoEditorUI, EditorUI) {
             auto tidalButton = CCMenuItemLabel::create(
                 tidalLabel, this, menu_selector(IADecoEditorUI::onIADecoTidal)
             );
-            griefButton->setPosition({ panelWidth * 0.27f, panelHeight - 78.f });
-            tidalButton->setPosition({ panelWidth * 0.73f, panelHeight - 78.f });
+            griefButton->setPosition({ panelWidth * 0.27f, panelHeight - 83.f });
+            tidalButton->setPosition({ panelWidth * 0.73f, panelHeight - 83.f });
             styleMenu->addChild(griefButton);
             styleMenu->addChild(tidalButton);
         }
         panel->addChild(styleMenu, 10);
 
-        // Framed miniature preview area.
-        const float previewY = 75.f;
-        const float previewHeight = panelHeight - 116.f;
+        // Draw actual miniature preset artwork on each card (no missing texture assets).
+        auto griefThumb = CCDrawNode::create();
+        if (griefThumb) {
+            griefThumb->setPosition({ panelWidth * 0.27f, panelHeight - 57.f });
+            const ccColor4F pink{ 1.00f, 0.32f, 0.58f, 1.00f };
+            for (int i = 0; i < 3; ++i) {
+                const float x = (static_cast<float>(i) - 1.f) * 13.f;
+                griefThumb->drawSegment({ x - 7.f, -5.f }, { x, 7.f }, 2.0f, pink);
+                griefThumb->drawSegment({ x, 7.f }, { x + 7.f, -5.f }, 2.0f, pink);
+                griefThumb->drawSegment({ x + 7.f, -5.f }, { x - 7.f, -5.f }, 2.0f, pink);
+            }
+            griefThumb->drawDot({ 0.f, 0.f }, 2.2f, ccColor4F{ 1.f, 0.82f, 0.9f, 1.f });
+            panel->addChild(griefThumb, 8);
+        }
+
+        auto tidalThumb = CCDrawNode::create();
+        if (tidalThumb) {
+            tidalThumb->setPosition({ panelWidth * 0.73f, panelHeight - 57.f });
+            const ccColor4F aqua{ 0.25f, 0.90f, 1.00f, 1.00f };
+            CCPoint previous{ -25.f, 0.f };
+            for (int i = 1; i <= 10; ++i) {
+                const float t = static_cast<float>(i) / 10.f;
+                CCPoint next{ -25.f + t * 50.f, std::sin(t * 6.28318f) * 7.f };
+                tidalThumb->drawSegment(previous, next, 2.2f, aqua);
+                previous = next;
+            }
+            tidalThumb->drawDot({ -18.f, 7.f }, 2.f, ccColor4F{ 0.55f, 1.f, 0.85f, 1.f });
+            tidalThumb->drawDot({ 18.f, -7.f }, 2.f, ccColor4F{ 0.55f, 1.f, 0.85f, 1.f });
+            panel->addChild(tidalThumb, 8);
+        }
+
+        // Framed miniature preview area, separated from the preset cards.
+        const float previewY = 91.f;
+        const float previewHeight = panelHeight - 224.f;
         auto previewFrame = CCLayerColor::create(
             ccc4(3, 7, 17, 255), panelWidth - 28.f, previewHeight
         );
@@ -247,7 +279,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         );
         if (stats) {
             stats->setAnchorPoint({ 0.f, 0.5f });
-            stats->setPosition({ 15.f, 57.f });
+            stats->setPosition({ 15.f, 78.f });
             stats->setScale(0.32f);
             stats->setColor(ccc3(175, 195, 220));
             panel->addChild(stats, 5);
@@ -262,7 +294,7 @@ class $modify(IADecoEditorUI, EditorUI) {
             auto generateButton = CCMenuItemLabel::create(
                 generateLabel, this, menu_selector(IADecoEditorUI::onIADecoGenerate)
             );
-            generateButton->setPosition({ panelWidth * 0.5f, 27.f });
+            generateButton->setPosition({ panelWidth * 0.5f, 39.f });
             generateMenu->addChild(generateButton);
         }
         panel->addChild(generateMenu, 10);
@@ -270,7 +302,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         auto footer = CCLabelBMFont::create("PREVIEW MODE  |  LEVEL NOT MODIFIED", "goldFont.fnt");
         if (footer) {
             footer->setAnchorPoint({ 0.5f, 0.5f });
-            footer->setPosition({ panelWidth * 0.5f, 9.f });
+            footer->setPosition({ panelWidth * 0.5f, 14.f });
             footer->setScale(0.27f);
             footer->setColor(ccc3(120, 145, 175));
             panel->addChild(footer, 5);
@@ -344,9 +376,9 @@ class $modify(IADecoEditorUI, EditorUI) {
         const float density = std::clamp(
             static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f
         );
-        const float spacing = 112.f - density * 48.f;
-        const float minClearance = std::max(30.f, spacing * 0.43f);
-        const int maxObjects = 64;
+        const float spacing = 76.f - density * 30.f;
+        const float minClearance = std::max(20.f, spacing * 0.48f);
+        const int maxObjects = 160;
         int created = 0;
         int candidateIndex = 0;
 
@@ -369,12 +401,27 @@ class $modify(IADecoEditorUI, EditorUI) {
 
                 int objectID = 157;
                 if (tidal) {
-                    // Flowing wave motifs, alternating with soft cloud accents.
-                    objectID = (candidateIndex % 4 == 0) ? 48 : 157;
+                    // Wave details dominate; clouds are only occasional atmosphere accents.
+                    switch (candidateIndex % 8) {
+                        case 0: objectID = 157; break; // wavy decoration
+                        case 1: objectID = 158; break; // left wave edge
+                        case 2: objectID = 159; break; // right wave edge
+                        case 3: objectID = 134; break; // diamond rod
+                        case 4: objectID = 53; break;  // pulsing diamond
+                        case 5: objectID = 157; break;
+                        case 6: objectID = 50; break;  // pulsing filled circle
+                        default: objectID = 48; break; // occasional fading cloud
+                    }
                 } else {
-                    // Sharper, compact accents for the GRIEF-inspired preset.
-                    const int motif = candidateIndex % 3;
-                    objectID = motif == 0 ? 134 : (motif == 1 ? 97 : 150);
+                    // Dark, sharper decorative details with varied silhouettes.
+                    switch (candidateIndex % 6) {
+                        case 0: objectID = 134; break; // diamond rod
+                        case 1: objectID = 97; break;  // tiny gear
+                        case 2: objectID = 150; break; // pulsing cross
+                        case 3: objectID = 87; break;  // small gear
+                        case 4: objectID = 53; break;  // pulsing diamond
+                        default: objectID = 86; break; // medium gear
+                    }
                 }
 
                 auto added = editor->createObject(objectID, { x, y }, false);
