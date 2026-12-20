@@ -12,7 +12,8 @@ Experimental Geode mod for **Geometry Dash 2.2091 on Android 64-bit (arm64)**.
 - Editor button that opens/closes a compact layout mini-map.
 - Read-only scan of the objects in the currently open editor layout.
 - Approximate layout bounds and a simplified schematic of existing objects.
-- Suggested open-space markers, with suggestion spacing affected by the density setting.
+- A reusable, read-only decoration planner separated from the editor drawing code.
+- Suggested open-space markers: density controls spacing, complexity controls grid detail, and effects controls marker strength.
 - Two visual directions:
   - **GRIEF-inspired:** dark atmosphere, strong contrast, dense details and dramatic effects.
   - **TIDAL WAVE-inspired:** oceanic atmosphere, blue tones, broad compositions and flowing effects.
@@ -32,7 +33,7 @@ The current editor preview is **read-only**: it does not move, delete, or add ob
 ## Development roadmap
 1. Keep the Android 2.2091 arm64 build green.
 2. Improve the in-game preview and make layout analysis more reliable.
-3. Verify object creation and undo/redo behavior against the 2.2091 SDK.
+3. Verify decorative object serialization, creation and undo/redo behavior against the 2.2091 SDK.
 4. Implement controlled decoration placement with rollback protection.
 5. Add a real GENERAR workflow with progress and cancellation.
 6. Test on-device before calling any generation feature complete.
