@@ -88,4 +88,26 @@ std::vector<PreviewPoint> buildDecorationPlan(
     return suggestions;
 }
 
+std::vector<PreviewMark> buildPreviewMarks(
+    const std::vector<PreviewPoint>& suggestions,
+    const Options& options
+) {
+    const float complexity = std::clamp(options.complexity, 0.f, 1.f);
+    const float effects = std::clamp(options.effects, 0.f, 1.f);
+    const bool tidal = options.style == Style::TidalWaveInspired;
+
+    std::vector<PreviewMark> marks;
+    marks.reserve(suggestions.size());
+    for (size_t i = 0; i < suggestions.size(); ++i) {
+        const float rhythm = static_cast<float>(i) * (tidal ? 0.58f : 1.17f);
+        marks.push_back({
+            suggestions[i],
+            (tidal ? 2.4f : 2.0f) + complexity * (tidal ? 2.2f : 1.8f) + effects,
+            rhythm,
+            tidal
+        });
+    }
+    return marks;
+}
+
 } // namespace iadeco
