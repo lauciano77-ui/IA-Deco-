@@ -15,6 +15,9 @@ struct Options {
     float density = 0.5f;
     float effects = 0.5f;
     float complexity = 0.5f;
+    // World-space layout bounds used to keep preview and generation spacing consistent.
+    float layoutWidth = 0.f;
+    float layoutHeight = 0.f;
 };
 
 struct PresetInfo {
