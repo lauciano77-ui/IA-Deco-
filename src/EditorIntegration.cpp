@@ -161,6 +161,9 @@ class $modify(IADecoEditorUI, EditorUI) {
         auto griefThumb = CCSprite::create(
             (Mod::get()->getResourcesDir() / "grief.jpg").string().c_str()
         );
+        auto tidalThumb = CCSprite::create(
+            (Mod::get()->getResourcesDir() / "tidal-wave.jpg").string().c_str()
+        );
         // Card backplates keep the two reference images visually separated.
         auto griefCard = CCLayerColor::create(
             ccc4(22, 13, 24, 255), panelWidth * 0.43f, 48.f
@@ -395,19 +398,24 @@ class $modify(IADecoEditorUI, EditorUI) {
         const float density = std::clamp(
             static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f
         );
-        const float spacing = 76.f - density * 30.f;
-        const float minClearance = std::max(20.f, spacing * 0.48f);
-        const int maxObjects = 160;
+        // The old 76-unit grid left most normal layouts almost empty.
+        // Use a tighter staggered grid so the first beta visibly decorates
+        // more of the available open space without changing the gameplay path.
+        const float spacingX = 44.f - density * 10.f;
+        const float spacingY = 42.f - density * 8.f;
+        const float minClearance = 23.f;
+        const int maxObjects = 220;
         int created = 0;
         int candidateIndex = 0;
 
         // Built-in decorative object IDs used by this beta:
-        // 97 = small gear accent, 134 = diamond detail,
-        // 150 = cross detail, 157 = flowing wave motif.
-        // Cloud objects are deliberately excluded so TIDAL does not become cloud-only.
+        // 97/87/86 = gear accents, 134/53 = diamond accents,
+        // 150 = cross detail, 157 = flowing motif.
         // createObject(..., false) uses Geometry Dash's normal editor undo path.
-        for (float y = bottom + 24.f; y <= top - 18.f && created < maxObjects; y += spacing) {
-            for (float x = left + 24.f; x <= right - 18.f && created < maxObjects; x += spacing) {
+        int row = 0;
+        for (float y = bottom + 18.f; y <= top - 12.f && created < maxObjects; y += spacingY, ++row) {
+            const float rowOffset = (row % 2) ? spacingX * 0.5f : 0.f;
+            for (float x = left + 18.f + rowOffset; x <= right - 12.f && created < maxObjects; x += spacingX) {
                 bool blocked = false;
                 for (const auto& point : occupied) {
                     const float dx = point.x - x;
