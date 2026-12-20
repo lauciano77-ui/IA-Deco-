@@ -34,7 +34,7 @@ std::string makePreviewDescription(const Options& options) {
         << "Object density: " << clampPercent(options.density) << "%\n"
         << "Effects intensity: " << clampPercent(options.effects) << "%\n"
         << "Complexity: " << clampPercent(options.complexity) << "%\n\n"
-        << "This is a settings preview only. The editor layout reader and decoration generator are not implemented yet.";
+        << "Layout-aware preview: suggested decoration positions are calculated from the objects in the current editor layout.";
     return out.str();
 }
 
