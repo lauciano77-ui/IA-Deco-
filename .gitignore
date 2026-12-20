@@ -1,0 +1,8 @@
+build/
+cmake-build-*/
+.geode/
+*.geode
+*.dll
+*.so
+*.dylib
+.DS_Store
