@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - gd-2.2091
 
 jobs:
   build-android64:
