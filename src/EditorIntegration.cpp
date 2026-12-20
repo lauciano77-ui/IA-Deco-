@@ -196,17 +196,46 @@ class $modify(IADecoEditorUI, EditorUI) {
             }
 
             const auto suggestions = iadeco::buildDecorationPlan(mappedObjects, options);
+            const auto marks = iadeco::buildPreviewMarks(suggestions, options);
             const float accentWidth = 0.55f + options.effects * 0.95f;
-            for (const auto& candidate : suggestions) {
-                const CCPoint point{ candidate.x, candidate.y };
-                drawing->drawSegment(
-                    { point.x - 2.1f, point.y }, { point.x + 2.1f, point.y },
-                    accentWidth, suggestionColor
-                );
-                drawing->drawSegment(
-                    { point.x, point.y - 2.1f }, { point.x, point.y + 2.1f },
-                    accentWidth, suggestionColor
-                );
+            for (const auto& mark : marks) {
+                const CCPoint point{ mark.position.x, mark.position.y };
+                if (mark.flowing) {
+                    // TIDAL WAVE-inspired flowing ribbons in the preview.
+                    const float span = mark.size * 1.7f;
+                    CCPoint previous{ point.x - span, point.y };
+                    for (int segment = 1; segment <= 4; ++segment) {
+                        const float t = static_cast<float>(segment) / 4.f;
+                        const float x = point.x - span + t * span * 2.f;
+                        const float y = point.y + std::sin(mark.phase + t * 3.14159f) * mark.size * 0.62f;
+                        const CCPoint next{ x, y };
+                        drawing->drawSegment(previous, next, accentWidth, suggestionColor);
+                        previous = next;
+                    }
+                    drawing->drawDot(point, 0.8f + options.effects, objectColor);
+                } else {
+                    // GRIEF-inspired sharp diamond / cross motifs.
+                    const float r = mark.size;
+                    drawing->drawSegment(
+                        { point.x - r, point.y }, { point.x, point.y + r },
+                        accentWidth, suggestionColor
+                    );
+                    drawing->drawSegment(
+                        { point.x, point.y + r }, { point.x + r, point.y },
+                        accentWidth, suggestionColor
+                    );
+                    drawing->drawSegment(
+                        { point.x + r, point.y }, { point.x, point.y - r },
+                        accentWidth, suggestionColor
+                    );
+                    drawing->drawSegment(
+                        { point.x, point.y - r }, { point.x - r, point.y },
+                        accentWidth, suggestionColor
+                    );
+                    if (options.complexity > 0.45f) {
+                        drawing->drawDot(point, 0.75f + options.effects, objectColor);
+                    }
+                }
             }
             suggestedCount = static_cast<unsigned int>(suggestions.size());
         }
