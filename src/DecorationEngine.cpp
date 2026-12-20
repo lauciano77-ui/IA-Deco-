@@ -46,48 +46,74 @@ std::vector<PreviewPoint> buildDecorationPlan(
     const float complexity = std::clamp(options.complexity, 0.f, 1.f);
     const bool tidal = options.style == Style::TidalWaveInspired;
 
-    // GRIEF favors a tighter, more regular detail grid. TIDAL WAVE uses
-    // slightly wider spacing and a subtle wave-shaped planning rhythm.
-    const float minimumDistance = tidal
-        ? 18.f - density * 8.f
-        : 16.f - density * 9.f;
-    const int rows = (tidal ? 3 : 4) + static_cast<int>(complexity * 2.f);
-    const int columns = (tidal ? 7 : 8) + static_cast<int>(complexity * (tidal ? 5.f : 6.f));
-    // Preview coordinates use a fixed 224 x 76 logical canvas.
-    // Keep every suggestion inside that canvas so marks cannot spill out
-    // of the miniature preview on narrow mobile screens.
-    const float horizontalStep = 204.f / static_cast<float>(columns - 1);
-    const float verticalStep = 54.f / static_cast<float>(rows - 1);
+    // A denser layout gets more candidate positions and a smaller safety gap.
+    // Two staggered passes avoid the rigid single-grid look of the first beta.
+    const int rows = (tidal ? 5 : 6) + static_cast<int>(complexity * 3.f);
+    const int columns = (tidal ? 11 : 12) + static_cast<int>(complexity * 7.f);
+    const float stepX = 204.f / static_cast<float>(columns - 1);
+    const float stepY = 54.f / static_cast<float>(rows - 1);
+    const float objectClearance = 13.f - density * 4.f;
+    const float candidateClearance = 6.5f;
+    const int passes = 2;
 
     std::vector<PreviewPoint> suggestions;
-    suggestions.reserve(static_cast<size_t>(rows * columns));
+    suggestions.reserve(static_cast<size_t>(rows * columns * passes));
 
-    for (int row = 0; row < rows; ++row) {
-        for (int column = 0; column < columns; ++column) {
-            const float waveOffset = tidal
-                ? std::sin(static_cast<float>(column) * 0.72f + static_cast<float>(row) * 0.55f) * 2.8f
-                : 0.f;
-            const PreviewPoint candidate{
-                10.f + static_cast<float>(column) * horizontalStep,
-                8.f + static_cast<float>(row) * verticalStep + waveOffset
-            };
+    for (int pass = 0; pass < passes; ++pass) {
+        for (int row = 0; row < rows; ++row) {
+            for (int column = 0; column < columns; ++column) {
+                const float seed = static_cast<float>(
+                    row * 97 + column * 31 + pass * 53
+                );
+                const float jitterX = std::sin(seed * 1.37f) * stepX * 0.16f;
+                const float jitterY = std::cos(seed * 0.91f) * stepY * 0.18f;
+                const float wave = tidal
+                    ? std::sin(static_cast<float>(column) * 0.47f +
+                               static_cast<float>(row) * 0.83f +
+                               static_cast<float>(pass) * 1.2f) * stepY * 0.22f
+                    : std::sin(static_cast<float>(column) * 1.71f +
+                               static_cast<float>(row) * 0.63f) * stepY * 0.10f;
 
-            bool hasNearbyObject = false;
-            for (const auto& point : occupied) {
-                const float dx = point.x - candidate.x;
-                const float dy = point.y - candidate.y;
-                if (std::sqrt(dx * dx + dy * dy) < minimumDistance) {
-                    hasNearbyObject = true;
-                    break;
+                const float stagger = pass == 1 ? stepX * 0.46f : 0.f;
+                const PreviewPoint candidate{
+                    std::clamp(10.f + static_cast<float>(column) * stepX +
+                               stagger + jitterX, 8.f, 216.f),
+                    std::clamp(8.f + static_cast<float>(row) * stepY +
+                               jitterY + wave, 8.f, 68.f)
+                };
+
+                bool blocked = false;
+                for (const auto& point : occupied) {
+                    const float dx = point.x - candidate.x;
+                    const float dy = point.y - candidate.y;
+                    if (dx * dx + dy * dy <
+                        objectClearance * objectClearance) {
+                        blocked = true;
+                        break;
+                    }
                 }
-            }
+                if (blocked) continue;
 
-            if (!hasNearbyObject) {
-                suggestions.push_back(candidate);
+                for (const auto& point : suggestions) {
+                    const float dx = point.x - candidate.x;
+                    const float dy = point.y - candidate.y;
+                    if (dx * dx + dy * dy <
+                        candidateClearance * candidateClearance) {
+                        blocked = true;
+                        break;
+                    }
+                }
+                if (!blocked) suggestions.push_back(candidate);
             }
         }
     }
 
+    // Stable ordering makes preview and generation deterministic.
+    std::sort(suggestions.begin(), suggestions.end(),
+        [](const PreviewPoint& a, const PreviewPoint& b) {
+            if (a.y == b.y) return a.x < b.x;
+            return a.y < b.y;
+        });
     return suggestions;
 }
 
