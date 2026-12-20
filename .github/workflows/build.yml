@@ -1,0 +1,18 @@
+name: Build IA-Deco for Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-android64:
+    name: Build Android 64-bit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: geode-sdk/build-geode-mod-docker@v1
+        with:
+          target: android64
+          upload: true
