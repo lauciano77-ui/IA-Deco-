@@ -1,19 +1,19 @@
-name: Build IA-Deco for Android
+name: Build IA-Deco for Geometry Dash 2.2091
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - main
       - gd-2.2091
 
 jobs:
   build-android64:
-    name: Build Android 64-bit
+    name: Build Android 64-bit (GD 2.2091)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: geode-sdk/build-geode-mod-docker@v1
         with:
           target: android64
+          sdk: latest
           upload: true
