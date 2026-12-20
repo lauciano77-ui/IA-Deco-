@@ -1,34 +1,32 @@
 # IA-Deco
 
-Proyecto experimental de un mod para Geometry Dash creado con Geode.
+Mod experimental para Geometry Dash construido con Geode y C++.
 
-## Objetivo
+## Implementado en el repositorio
 
-Crear una herramienta de decoración asistida que permita seleccionar un layout del editor, elegir un estilo visual, previsualizar una propuesta y aplicarla con el botón **GENERAR**.
+- Estructura inicial de proyecto Geode con CMake.
+- Metadatos del mod para el objetivo inicial Geometry Dash 2.2081 (Android y Windows).
+- Entrada de menú en la pantalla principal de Geometry Dash.
+- Primer módulo C++ con los dos presets conceptuales y un resumen textual de previsualización.
 
-## Primeros estilos planeados
+## Estilos iniciales
 
-- **GRIEF-inspired:** ambiente oscuro, contraste alto, detalles y efectos densos.
-- **TIDAL WAVE-inspired:** ambiente oceánico, composición amplia, tonos azules y efectos de agua.
+- **GRIEF-inspired:** atmósfera oscura, contraste alto y detalles densos.
+- **TIDAL WAVE-inspired:** ambiente oceánico, tonos azules y efectos fluidos.
 
-Son estilos originales inspirados en rasgos visuales generales; no se pretende copiar exactamente los niveles originales.
+Son propuestas originales inspiradas en rasgos generales, no copias exactas de los niveles.
 
-## Flujo previsto
+## Estado real
 
-1. Seleccionar el layout.
-2. Elegir un estilo.
-3. Ajustar densidad, efectos y complejidad.
-4. Ver una previsualización.
-5. Pulsar **GENERAR** para aplicar la decoración.
+Esta es una **base de desarrollo**, no una versión terminada. El botón abre un panel informativo de prototipo y el motor todavía no lee layouts ni crea objetos de decoración dentro del editor. Tampoco hay todavía una previsualización gráfica, el botón GENERAR funcional ni un archivo instalable `.geode`.
 
-## Estado actual
+## Próximas etapas
 
-Este repositorio contiene por ahora la documentación inicial del proyecto. El mod funcional, la interfaz dentro del juego, el motor de decoración y el paquete instalable `.geode` todavía no están implementados ni compilados.
+1. Verificar compilación con la versión adecuada del Geode SDK.
+2. Crear la interfaz de selección de estilos y opciones.
+3. Integrar lectura segura del layout del editor.
+4. Implementar previsualización y generación de objetos.
+5. Añadir cancelación y deshacer cuando sea viable.
+6. Compilar y probar el paquete Android arm64 en Geometry Dash 2.2081.
 
-## Objetivo técnico
-
-- Geode SDK y C++.
-- Prioridad de compatibilidad: Geometry Dash 2.2081 en Android de 64 bits.
-- Mantener intacto el layout original y permitir cancelar o deshacer cambios cuando sea técnicamente posible.
-
-La compatibilidad y la compilación deberán verificarse con una compilación real antes de publicar un archivo instalable.
+No se debe instalar como si fuera un mod terminado hasta que exista una compilación y pruebas satisfactorias.
