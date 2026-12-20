@@ -297,11 +297,109 @@ class $modify(IADecoEditorUI, EditorUI) {
     }
 
     void onIADecoGenerate(CCObject*) {
-        FLAlertLayer::create(
-            "IA-Deco | GENERAR",
-            "The style preview is ready, but real object generation is still being developed. "
-            "Your level has not been changed.",
-            "OK"
-        )->show();
+        auto editor = LevelEditorLayer::get();
+        auto objects = editor ? editor->getAllObjects() : nullptr;
+        if (!editor || !objects || objects->count() == 0) {
+            FLAlertLayer::create(
+                "IA-Deco | GENERAR",
+                "Primero coloca tu layout en el editor. IA-Deco necesita objetos para detectar el area de decoracion.",
+                "OK"
+            )->show();
+            return;
+        }
+
+        // Read the existing layout bounds and occupied object centers.
+        float left = std::numeric_limits<float>::max();
+        float right = std::numeric_limits<float>::lowest();
+        float bottom = std::numeric_limits<float>::max();
+        float top = std::numeric_limits<float>::lowest();
+        std::vector<CCPoint> occupied;
+        occupied.reserve(objects->count());
+
+        for (unsigned int i = 0; i < objects->count(); ++i) {
+            auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
+            if (!object) continue;
+            const auto rect = object->getObjectRect();
+            left = std::min(left, rect.origin.x);
+            right = std::max(right, rect.origin.x + rect.size.width);
+            bottom = std::min(bottom, rect.origin.y);
+            top = std::max(top, rect.origin.y + rect.size.height);
+            occupied.push_back({
+                rect.origin.x + rect.size.width * 0.5f,
+                rect.origin.y + rect.size.height * 0.5f
+            });
+        }
+
+        if (occupied.empty() || right - left < 70.f || top - bottom < 35.f) {
+            FLAlertLayer::create(
+                "IA-Deco | GENERAR",
+                "El layout es demasiado pequeno para distribuir decoracion con seguridad. Agrega un poco mas de estructura y vuelve a probar.",
+                "OK"
+            )->show();
+            return;
+        }
+
+        const auto style = Mod::get()->getSettingValue<std::string>("style");
+        const bool tidal = style == "TIDAL WAVE-inspired";
+        const float density = std::clamp(
+            static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f
+        );
+        const float spacing = 112.f - density * 48.f;
+        const float minClearance = std::max(30.f, spacing * 0.43f);
+        const int maxObjects = 64;
+        int created = 0;
+        int candidateIndex = 0;
+
+        // Known built-in decorative object IDs:
+        // 97 = very small decorative gear, 134 = small diamond rod,
+        // 150 = pulsing cross, 157 = wavy decoration, 48 = fading cloud.
+        // createObject(..., false) uses Geometry Dash's normal editor undo path.
+        for (float y = bottom + 24.f; y <= top - 18.f && created < maxObjects; y += spacing) {
+            for (float x = left + 24.f; x <= right - 18.f && created < maxObjects; x += spacing) {
+                bool blocked = false;
+                for (const auto& point : occupied) {
+                    const float dx = point.x - x;
+                    const float dy = point.y - y;
+                    if (dx * dx + dy * dy < minClearance * minClearance) {
+                        blocked = true;
+                        break;
+                    }
+                }
+                if (blocked) continue;
+
+                int objectID = 157;
+                if (tidal) {
+                    // Flowing wave motifs, alternating with soft cloud accents.
+                    objectID = (candidateIndex % 4 == 0) ? 48 : 157;
+                } else {
+                    // Sharper, compact accents for the GRIEF-inspired preset.
+                    const int motif = candidateIndex % 3;
+                    objectID = motif == 0 ? 134 : (motif == 1 ? 97 : 150);
+                }
+
+                auto added = editor->createObject(objectID, { x, y }, false);
+                if (added) {
+                    occupied.push_back({ x, y });
+                    ++created;
+                }
+                ++candidateIndex;
+            }
+        }
+
+        if (created == 0) {
+            FLAlertLayer::create(
+                "IA-Deco | GENERAR",
+                "No encontre espacios libres suficientes dentro del layout. Prueba con una estructura un poco mas amplia o baja la densidad.",
+                "OK"
+            )->show();
+            return;
+        }
+
+        const std::string message =
+            "Beta de generacion: se agregaron " + std::to_string(created) +
+            " objetos decorativos al layout. Geometry Dash registra cada objeto en su sistema normal de deshacer. "
+            "Revisa el resultado antes de guardar; esta primera beta usa motivos basicos y todavia no crea efectos avanzados.";
+        FLAlertLayer::create("IA-Deco | BETA GENERADA", message, "OK")->show();
+        log::info("IA-Deco: generated {} decorative objects ({})", created, tidal ? "TIDAL WAVE" : "GRIEF");
     }
 };
