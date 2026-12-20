@@ -362,117 +362,152 @@ class $modify(IADecoEditorUI, EditorUI) {
             return;
         }
 
-        // Read the existing layout bounds and occupied object centers.
+        // Read exact layout bounds and preserve each original object's rectangle.
+        struct OccupiedRect { float left, right, bottom, top; };
+        std::vector<OccupiedRect> blockedRects;
+        std::vector<iadeco::PreviewPoint> mappedLayout;
+        blockedRects.reserve(objects->count());
+        mappedLayout.reserve(std::min(objects->count(), 1200u));
+
         float left = std::numeric_limits<float>::max();
         float right = std::numeric_limits<float>::lowest();
         float bottom = std::numeric_limits<float>::max();
         float top = std::numeric_limits<float>::lowest();
-        std::vector<CCPoint> occupied;
-        occupied.reserve(objects->count());
 
-        for (unsigned int i = 0; i < objects->count(); ++i) {
+        const unsigned int objectCount = objects->count();
+        const unsigned int stride = std::max(1u, (objectCount + 1199u) / 1200u);
+        for (unsigned int i = 0; i < objectCount; ++i) {
             auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
             if (!object) continue;
             const auto rect = object->getObjectRect();
-            left = std::min(left, rect.origin.x);
-            right = std::max(right, rect.origin.x + rect.size.width);
-            bottom = std::min(bottom, rect.origin.y);
-            top = std::max(top, rect.origin.y + rect.size.height);
-            occupied.push_back({
-                rect.origin.x + rect.size.width * 0.5f,
-                rect.origin.y + rect.size.height * 0.5f
-            });
+            const float l = rect.origin.x;
+            const float r = rect.origin.x + rect.size.width;
+            const float b = rect.origin.y;
+            const float t = rect.origin.y + rect.size.height;
+            left = std::min(left, l);
+            right = std::max(right, r);
+            bottom = std::min(bottom, b);
+            top = std::max(top, t);
+            blockedRects.push_back({ l - 10.f, r + 10.f, b - 10.f, t + 10.f });
+
+            if (i % stride == 0) {
+                const float cx = (l + r) * 0.5f;
+                const float cy = (b + t) * 0.5f;
+                mappedLayout.push_back({
+                    10.f + ((cx - left) / std::max(1.f, right - left)) * 204.f,
+                    6.f + ((cy - bottom) / std::max(1.f, top - bottom)) * 64.f
+                });
+            }
         }
 
-        if (occupied.empty() || right - left < 70.f || top - bottom < 35.f) {
+        const float layoutWidth = right - left;
+        const float layoutHeight = top - bottom;
+        if (blockedRects.empty() || layoutWidth < 70.f || layoutHeight < 35.f) {
             FLAlertLayer::create(
                 "IA-Deco | GENERAR",
-                "El layout es demasiado pequeno para distribuir decoracion con seguridad. Agrega un poco mas de estructura y vuelve a probar.",
+                "El layout es demasiado pequeno para generar una propuesta segura. Agrega mas estructura y vuelve a probar.",
                 "OK"
             )->show();
             return;
         }
 
+        // Re-map sampled layout centers after the final bounds are known.
+        mappedLayout.clear();
+        for (unsigned int i = 0; i < objectCount; i += stride) {
+            auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
+            if (!object) continue;
+            const auto rect = object->getObjectRect();
+            const float cx = rect.origin.x + rect.size.width * 0.5f;
+            const float cy = rect.origin.y + rect.size.height * 0.5f;
+            mappedLayout.push_back({
+                10.f + ((cx - left) / layoutWidth) * 204.f,
+                6.f + ((cy - bottom) / layoutHeight) * 64.f
+            });
+        }
+
         const auto style = Mod::get()->getSettingValue<std::string>("style");
         const bool tidal = style == "TIDAL WAVE-inspired";
-        const float density = std::clamp(
-            static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f
-        );
-        // The old 76-unit grid left most normal layouts almost empty.
-        // Use a tighter staggered grid so the first beta visibly decorates
-        // more of the available open space without changing the gameplay path.
-        const float spacingX = 44.f - density * 10.f;
-        const float spacingY = 42.f - density * 8.f;
-        const float minClearance = 23.f;
-        const int maxObjects = 220;
+        iadeco::Options options;
+        options.style = tidal ? iadeco::Style::TidalWaveInspired : iadeco::Style::GriefInspired;
+        options.density = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f);
+        options.effects = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("effects")), 0.f, 1.f);
+        options.complexity = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("complexity")), 0.f, 1.f);
+
+        // Use the same planner as the on-screen preview so the proposal and
+        // generated positions are based on one shared layout-aware plan.
+        const auto plan = iadeco::buildDecorationPlan(mappedLayout, options);
+        std::vector<CCPoint> generated;
+        generated.reserve(std::min<size_t>(plan.size(), 220));
+
         int created = 0;
-        int candidateIndex = 0;
+        const int maxObjects = 220;
+        for (size_t i = 0; i < plan.size() && created < maxObjects; ++i) {
+            const float x = left + ((plan[i].x - 10.f) / 204.f) * layoutWidth;
+            const float y = bottom + ((plan[i].y - 6.f) / 64.f) * layoutHeight;
 
-        // Built-in decorative object IDs used by this beta:
-        // 97/87/86 = gear accents, 134/53 = diamond accents,
-        // 150 = cross detail, 157 = flowing motif.
-        // createObject(..., false) uses Geometry Dash's normal editor undo path.
-        int row = 0;
-        for (float y = bottom + 18.f; y <= top - 12.f && created < maxObjects; y += spacingY, ++row) {
-            const float rowOffset = (row % 2) ? spacingX * 0.5f : 0.f;
-            for (float x = left + 18.f + rowOffset; x <= right - 12.f && created < maxObjects; x += spacingX) {
-                bool blocked = false;
-                for (const auto& point : occupied) {
-                    const float dx = point.x - x;
-                    const float dy = point.y - y;
-                    if (dx * dx + dy * dy < minClearance * minClearance) {
-                        blocked = true;
-                        break;
-                    }
+            // Test the full expanded rectangles, not only object centers.
+            bool blocked = false;
+            for (const auto& rect : blockedRects) {
+                if (x >= rect.left && x <= rect.right && y >= rect.bottom && y <= rect.top) {
+                    blocked = true;
+                    break;
                 }
-                if (blocked) continue;
+            }
+            if (blocked) continue;
 
-                int objectID = 157;
-                if (tidal) {
-                    // Wave details dominate; clouds are only occasional atmosphere accents.
-                    switch (candidateIndex % 6) {
-                        case 0: objectID = 157; break; // wave motif
-                        case 1: objectID = 134; break; // diamond detail
-                        case 2: objectID = 150; break; // cross detail
-                        case 3: objectID = 157; break; // repeat flowing motif
-                        case 4: objectID = 97; break;  // small gear accent
-                        default: objectID = 134; break;
-                    }
-                } else {
-                    // Dark, sharper decorative details with varied silhouettes.
-                    switch (candidateIndex % 6) {
-                        case 0: objectID = 134; break; // diamond rod
-                        case 1: objectID = 97; break;  // tiny gear
-                        case 2: objectID = 150; break; // pulsing cross
-                        case 3: objectID = 87; break;  // small gear
-                        case 4: objectID = 53; break;  // pulsing diamond
-                        default: objectID = 86; break; // medium gear
-                    }
+            // Keep generated decorations from clustering on top of each other.
+            for (const auto& point : generated) {
+                const float dx = point.x - x;
+                const float dy = point.y - y;
+                if (dx * dx + dy * dy < 26.f * 26.f) {
+                    blocked = true;
+                    break;
                 }
+            }
+            if (blocked) continue;
 
-                auto added = editor->createObject(objectID, { x, y }, false);
-                if (added) {
-                    occupied.push_back({ x, y });
-                    ++created;
+            // Deliberately use only the known decorative object IDs already
+            // used by this prototype; vary the sequence by the selected preset.
+            int objectID = 134;
+            if (tidal) {
+                switch (i % 4) {
+                    case 0: objectID = 157; break;
+                    case 1: objectID = 134; break;
+                    case 2: objectID = 150; break;
+                    default: objectID = 97; break;
                 }
-                ++candidateIndex;
+            } else {
+                switch (i % 5) {
+                    case 0: objectID = 134; break;
+                    case 1: objectID = 97; break;
+                    case 2: objectID = 150; break;
+                    case 3: objectID = 87; break;
+                    default: objectID = 53; break;
+                }
+            }
+
+            auto added = editor->createObject(objectID, { x, y }, false);
+            if (added) {
+                generated.push_back({ x, y });
+                ++created;
             }
         }
 
         if (created == 0) {
             FLAlertLayer::create(
                 "IA-Deco | GENERAR",
-                "No encontre espacios libres suficientes dentro del layout. Prueba con una estructura un poco mas amplia o baja la densidad.",
+                "La vista previa no encontro posiciones libres que pasen la comprobacion de espacio. Prueba con un layout mas amplio o ajusta la densidad.",
                 "OK"
             )->show();
             return;
         }
 
         const std::string message =
-            "Beta de generacion: se agregaron " + std::to_string(created) +
-            " objetos decorativos al layout. Geometry Dash registra cada objeto en su sistema normal de deshacer. "
-            "Revisa el resultado antes de guardar; esta primera beta usa motivos basicos y todavia no crea efectos avanzados.";
+            "Se agregaron " + std::to_string(created) +
+            " objetos siguiendo la misma distribucion de la vista previa. "
+            "Se comprobaron los rectangulos del layout para reducir superposiciones. "
+            "Esta beta aun usa motivos basicos y no crea fondos ni efectos avanzados.";
         FLAlertLayer::create("IA-Deco | BETA GENERADA", message, "OK")->show();
-        log::info("IA-Deco: generated {} decorative objects ({})", created, tidal ? "TIDAL WAVE" : "GRIEF");
+        log::info("IA-Deco: generated {} preview-matched objects ({})", created, tidal ? "TIDAL WAVE" : "GRIEF");
     }
 };
