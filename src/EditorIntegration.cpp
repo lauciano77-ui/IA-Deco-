@@ -5,11 +5,12 @@
 #include <cmath>
 #include <limits>
 #include <string>
+#include <vector>
 
 using namespace geode::prelude;
 
-// IA-Deco editor entry point. The preview is a separate, read-only mini-map:
-// it never changes, moves, or deletes the player's original level objects.
+// IA-Deco editor entry point. The preview is read-only: it never changes,
+// moves, or deletes the player's original level objects.
 class $modify(IADecoEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) {
@@ -72,8 +73,7 @@ class $modify(IADecoEditorUI, EditorUI) {
             }
         }
 
-        // A compact schematic panel, positioned away from the editor button.
-        auto panel = CCLayerColor::create(ccc4(8, 13, 27, 225), 260.f, 112.f);
+        auto panel = CCLayerColor::create(ccc4(8, 13, 27, 235), 260.f, 112.f);
         if (!panel) {
             FLAlertLayer::create("IA-Deco", "Could not create the layout preview panel.", "OK")->show();
             return;
@@ -84,19 +84,27 @@ class $modify(IADecoEditorUI, EditorUI) {
         const auto winSize = CCDirector::sharedDirector()->getWinSize();
         panel->setPosition({ 16.f, winSize.height - 128.f });
 
+        const auto style = Mod::get()->getSettingValue<std::string>("style");
+        const float density = static_cast<float>(
+            Mod::get()->getSettingValue<double>("density")
+        );
+        const ccColor4F objectColor = style == "TIDAL WAVE-inspired"
+            ? ccColor4F{ 0.20f, 0.82f, 1.00f, 0.95f }
+            : ccColor4F{ 1.00f, 0.36f, 0.62f, 0.95f };
+        const ccColor4F suggestionColor = style == "TIDAL WAVE-inspired"
+            ? ccColor4F{ 0.45f, 1.00f, 0.82f, 0.95f }
+            : ccColor4F{ 1.00f, 0.78f, 0.30f, 0.95f };
+
         auto drawing = CCDrawNode::create();
+        unsigned int suggestedCount = 0;
         if (drawing) {
             panel->addChild(drawing, 1);
 
-            const auto style = Mod::get()->getSettingValue<std::string>("style");
-            const ccColor4F pointColor = style == "TIDAL WAVE-inspired"
-                ? ccColor4F{ 0.20f, 0.82f, 1.00f, 0.95f }
-                : ccColor4F{ 1.00f, 0.36f, 0.62f, 0.95f };
-
             const float layoutWidth = std::max(1.f, right - left);
             const float layoutHeight = std::max(1.f, top - bottom);
-            // Cap work on very large levels while preserving the full layout shape.
             const unsigned int stride = std::max(1u, (objectCount + 1199u) / 1200u);
+            std::vector<CCPoint> mappedObjects;
+            mappedObjects.reserve(std::min(objectCount, 1200u));
 
             if (objects && objectCount > 0) {
                 for (unsigned int i = 0; i < objectCount; i += stride) {
@@ -106,9 +114,51 @@ class $modify(IADecoEditorUI, EditorUI) {
                     const auto rect = object->getObjectRect();
                     const float centerX = rect.origin.x + rect.size.width * 0.5f;
                     const float centerY = rect.origin.y + rect.size.height * 0.5f;
-                    const float x = 10.f + ((centerX - left) / layoutWidth) * 240.f;
-                    const float y = 10.f + ((centerY - bottom) / layoutHeight) * 92.f;
-                    drawing->drawDot({ x, y }, 1.8f, pointColor);
+                    const CCPoint point{
+                        10.f + ((centerX - left) / layoutWidth) * 240.f,
+                        10.f + ((centerY - bottom) / layoutHeight) * 92.f
+                    };
+                    mappedObjects.push_back(point);
+                    drawing->drawDot(point, 1.7f, objectColor);
+                }
+            }
+
+            // First decoration-planning pass: find open cells in the schematic.
+            // These markers are suggestions only; no game objects are inserted.
+            const float minimumDistance = 16.f - std::clamp(density, 0.f, 1.f) * 9.f;
+            for (int row = 0; row < 4; ++row) {
+                for (int column = 0; column < 11; ++column) {
+                    const CCPoint candidate{
+                        18.f + static_cast<float>(column) * 22.f,
+                        18.f + static_cast<float>(row) * 24.f
+                    };
+
+                    float nearest = std::numeric_limits<float>::max();
+                    for (const auto& point : mappedObjects) {
+                        const float dx = point.x - candidate.x;
+                        const float dy = point.y - candidate.y;
+                        nearest = std::min(nearest, std::sqrt(dx * dx + dy * dy));
+                    }
+
+                    if (!mappedObjects.empty() && nearest < minimumDistance) {
+                        continue;
+                    }
+
+                    // Small plus-shaped marks distinguish proposed accents
+                    // from the round dots representing existing layout objects.
+                    drawing->drawSegment(
+                        { candidate.x - 2.4f, candidate.y },
+                        { candidate.x + 2.4f, candidate.y },
+                        0.8f,
+                        suggestionColor
+                    );
+                    drawing->drawSegment(
+                        { candidate.x, candidate.y - 2.4f },
+                        { candidate.x, candidate.y + 2.4f },
+                        0.8f,
+                        suggestionColor
+                    );
+                    ++suggestedCount;
                 }
             }
         }
@@ -116,13 +166,15 @@ class $modify(IADecoEditorUI, EditorUI) {
         this->addChild(panel, 1001);
 
         std::string message =
-            "A read-only mini-map of your current editor layout is now open.\n\n"
+            "READ-ONLY DECORATION PLAN\n\n"
             "Objects detected: " + std::to_string(objectCount) + "\n" +
-            "Preset: " + Mod::get()->getSettingValue<std::string>("style") + "\n\n" +
-            "Tap the IA-Deco button again to close the mini-map. "
-            "This is a layout-shape preview, not generated decoration yet. "
-            "Your level has not been modified.";
+            "Open-space markers: " + std::to_string(suggestedCount) + "\n" +
+            "Preset: " + style + "\n\n" +
+            "Round dots show your layout. Small crosses show possible decoration areas. "
+            "Density changes how many open areas are suggested. "
+            "This is a planning preview only: GENERAR is not connected yet, "
+            "and your level has not been modified.";
 
-        FLAlertLayer::create("IA-Deco | Layout preview", message, "OK")->show();
+        FLAlertLayer::create("IA-Deco | Style preview", message, "OK")->show();
     }
 };
