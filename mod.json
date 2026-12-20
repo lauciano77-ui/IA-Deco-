@@ -1,0 +1,12 @@
+{
+  "geode": ">=4.0.0",
+  "gd": {
+    "android": "2.2081",
+    "win": "2.2081"
+  },
+  "id": "luciiigd.ia-deco",
+  "name": "IA-Deco",
+  "version": "0.1.0",
+  "developer": "luciiigd",
+  "description": "Experimental assisted decoration toolkit for Geometry Dash."
+}
