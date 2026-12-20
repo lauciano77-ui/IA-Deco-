@@ -1,6 +1,8 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 
+#include "DecorationEngine.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -109,15 +111,13 @@ class $modify(IADecoEditorUI, EditorUI) {
         panel->setPosition({ 16.f, winSize.height - 128.f });
 
         const auto style = Mod::get()->getSettingValue<std::string>("style");
-        const float density = std::clamp(static_cast<float>(
-            Mod::get()->getSettingValue<double>("density")
-        ), 0.f, 1.f);
-        const float effects = std::clamp(static_cast<float>(
-            Mod::get()->getSettingValue<double>("effects")
-        ), 0.f, 1.f);
-        const float complexity = std::clamp(static_cast<float>(
-            Mod::get()->getSettingValue<double>("complexity")
-        ), 0.f, 1.f);
+        iadeco::Options options;
+        options.style = style == "TIDAL WAVE-inspired"
+            ? iadeco::Style::TidalWaveInspired
+            : iadeco::Style::GriefInspired;
+        options.density = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f);
+        options.effects = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("effects")), 0.f, 1.f);
+        options.complexity = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("complexity")), 0.f, 1.f);
         const ccColor4F objectColor = style == "TIDAL WAVE-inspired"
             ? ccColor4F{ 0.20f, 0.82f, 1.00f, 0.95f }
             : ccColor4F{ 1.00f, 0.36f, 0.62f, 0.95f };
@@ -133,7 +133,7 @@ class $modify(IADecoEditorUI, EditorUI) {
             const float layoutWidth = std::max(1.f, right - left);
             const float layoutHeight = std::max(1.f, top - bottom);
             const unsigned int stride = std::max(1u, (objectCount + 1199u) / 1200u);
-            std::vector<CCPoint> mappedObjects;
+            std::vector<iadeco::PreviewPoint> mappedObjects;
             mappedObjects.reserve(std::min(objectCount, 1200u));
 
             if (objects && objectCount > 0) {
@@ -144,58 +144,35 @@ class $modify(IADecoEditorUI, EditorUI) {
                     const auto rect = object->getObjectRect();
                     const float centerX = rect.origin.x + rect.size.width * 0.5f;
                     const float centerY = rect.origin.y + rect.size.height * 0.5f;
-                    const CCPoint point{
+                    const iadeco::PreviewPoint point{
                         10.f + ((centerX - left) / layoutWidth) * 240.f,
                         10.f + ((centerY - bottom) / layoutHeight) * 92.f
                     };
                     mappedObjects.push_back(point);
-                    drawing->drawDot(point, 1.7f, objectColor);
+                    drawing->drawDot({ point.x, point.y }, 1.7f, objectColor);
                 }
             }
 
-            // First decoration-planning pass: find open cells in the schematic.
-            // These markers are suggestions only; no game objects are inserted.
-            const float minimumDistance = 16.f - density * 9.f;
-            const int gridRows = 3 + static_cast<int>(complexity * 3.f);
-            const int gridColumns = 8 + static_cast<int>(complexity * 6.f);
-            const float horizontalStep = 224.f / static_cast<float>(gridColumns - 1);
-            const float verticalStep = 76.f / static_cast<float>(gridRows - 1);
-            const float accentWidth = 0.55f + effects * 0.95f;
-            for (int row = 0; row < gridRows; ++row) {
-                for (int column = 0; column < gridColumns; ++column) {
-                    const CCPoint candidate{
-                        18.f + static_cast<float>(column) * horizontalStep,
-                        18.f + static_cast<float>(row) * verticalStep
-                    };
-
-                    float nearest = std::numeric_limits<float>::max();
-                    for (const auto& point : mappedObjects) {
-                        const float dx = point.x - candidate.x;
-                        const float dy = point.y - candidate.y;
-                        nearest = std::min(nearest, std::sqrt(dx * dx + dy * dy));
-                    }
-
-                    if (!mappedObjects.empty() && nearest < minimumDistance) {
-                        continue;
-                    }
-
-                    // Small plus-shaped marks distinguish proposed accents
-                    // from the round dots representing existing layout objects.
-                    drawing->drawSegment(
-                        { candidate.x - 2.4f, candidate.y },
-                        { candidate.x + 2.4f, candidate.y },
-                        accentWidth,
-                        suggestionColor
-                    );
-                    drawing->drawSegment(
-                        { candidate.x, candidate.y - 2.4f },
-                        { candidate.x, candidate.y + 2.4f },
-                        0.8f,
-                        suggestionColor
-                    );
-                    ++suggestedCount;
-                }
+            // The planner calculates suggestions separately from rendering.
+            // It remains read-only and does not create Geometry Dash objects.
+            const auto suggestions = iadeco::buildDecorationPlan(mappedObjects, options);
+            const float accentWidth = 0.55f + options.effects * 0.95f;
+            for (const auto& candidate : suggestions) {
+                const CCPoint point{ candidate.x, candidate.y };
+                drawing->drawSegment(
+                    { point.x - 2.4f, point.y },
+                    { point.x + 2.4f, point.y },
+                    accentWidth,
+                    suggestionColor
+                );
+                drawing->drawSegment(
+                    { point.x, point.y - 2.4f },
+                    { point.x, point.y + 2.4f },
+                    accentWidth,
+                    suggestionColor
+                );
             }
+            suggestedCount = static_cast<unsigned int>(suggestions.size());
         }
 
         this->addChild(panel, 1001);
