@@ -19,12 +19,20 @@ class $modify(IADecoEditorUI, EditorUI) {
             return false;
         }
 
-        auto sprite = CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png");
+        // Use the user's Ozzy portrait as the editor shortcut instead of
+        // Geometry Dash's generic thumbs-up sprite.
+        const auto ozzyPath = (Mod::get()->getResourcesDir() / "ozzy.jpg").string();
+        auto sprite = CCSprite::create(ozzyPath.c_str());
         if (!sprite) {
-            log::warn("IA-Deco: editor button sprite could not be loaded.");
+            log::warn("IA-Deco: Ozzy portrait could not be loaded; using the fallback icon.");
+            sprite = CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png");
+        }
+        if (!sprite) {
+            log::warn("IA-Deco: neither Ozzy portrait nor fallback icon could be loaded.");
             return true;
         }
 
+        sprite->setScale(0.18f);
         auto button = CCMenuItemSpriteExtra::create(
             sprite,
             this,
