@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace iadeco {
 
@@ -21,7 +22,19 @@ struct PresetInfo {
     const char* description;
 };
 
+struct PreviewPoint {
+    float x;
+    float y;
+};
+
 PresetInfo getPresetInfo(Style style);
 std::string makePreviewDescription(const Options& options);
+
+// Returns schematic positions for decoration suggestions. This function is
+// read-only and never creates or changes Geometry Dash objects.
+std::vector<PreviewPoint> buildDecorationPlan(
+    const std::vector<PreviewPoint>& occupied,
+    const Options& options
+);
 
 } // namespace iadeco
