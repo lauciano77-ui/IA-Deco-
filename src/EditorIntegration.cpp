@@ -1,12 +1,14 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 
+#include <algorithm>
+#include <limits>
 #include <string>
 
 using namespace geode::prelude;
 
-// First editor integration: expose IA-Deco inside the actual Geometry Dash editor
-// and inspect the current layout without modifying it.
+// IA-Deco editor entry point. This analysis is read-only: it never changes
+// or deletes the player's existing level objects.
 class $modify(IADecoEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) {
@@ -45,22 +47,47 @@ class $modify(IADecoEditorUI, EditorUI) {
         auto objects = editor ? editor->getAllObjects() : nullptr;
         const auto objectCount = objects ? objects->count() : 0;
 
+        float left = std::numeric_limits<float>::max();
+        float right = std::numeric_limits<float>::lowest();
+        float bottom = std::numeric_limits<float>::max();
+        float top = std::numeric_limits<float>::lowest();
+
+        if (objects) {
+            for (unsigned int i = 0; i < objects->count(); ++i) {
+                auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
+                if (!object) continue;
+
+                const auto rect = object->getObjectRect();
+                left = std::min(left, rect.origin.x);
+                right = std::max(right, rect.origin.x + rect.size.width);
+                bottom = std::min(bottom, rect.origin.y);
+                top = std::max(top, rect.origin.y + rect.size.height);
+            }
+        }
+
         const auto style = Mod::get()->getSettingValue<std::string>("style");
         const auto density = Mod::get()->getSettingValue<double>("density");
         const auto effects = Mod::get()->getSettingValue<double>("effects");
         const auto complexity = Mod::get()->getSettingValue<double>("complexity");
 
+        std::string bounds = "Layout bounds: not available";
+        if (objectCount > 0) {
+            bounds =
+                "Layout width: " + std::to_string(static_cast<int>(right - left)) + " units\n" +
+                "Layout height: " + std::to_string(static_cast<int>(top - bottom)) + " units";
+        }
+
         std::string message =
-            "EDITOR LAYOUT DETECTED\n"
-            "Objects found: " + std::to_string(objectCount) + "\n\n" +
-            "Selected preset: " + style + "\n" +
+            "EDITOR LAYOUT ANALYSIS\n"
+            "Objects detected: " + std::to_string(objectCount) + "\n" +
+            bounds + "\n\n" +
+            "Preset: " + style + "\n" +
             "Density: " + std::to_string(static_cast<int>(density * 100.0)) + "%\n" +
             "Effects: " + std::to_string(static_cast<int>(effects * 100.0)) + "%\n" +
             "Complexity: " + std::to_string(static_cast<int>(complexity * 100.0)) + "%\n\n" +
-            "The editor connection is active. This first stage only reads the layout; "
-            "it does not add, move, or delete objects. Visual preview and decoration "
-            "generation are still under development.";
+            "Read-only analysis: your layout has not been modified. "
+            "Visual preview and decoration generation are still in development.";
 
-        FLAlertLayer::create("IA-Deco | Editor", message, "OK")->show();
+        FLAlertLayer::create("IA-Deco | Layout", message, "OK")->show();
     }
 };
