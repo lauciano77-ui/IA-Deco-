@@ -32,18 +32,25 @@ class $modify(IADecoMenuLayer, MenuLayer) {
         menu->addChild(button);
         menu->updateLayout();
 
-        log::info("IA-Deco loaded. Initial prototype menu is ready.");
+        log::info("IA-Deco prototype menu button added.");
         return true;
     }
 
     void onIADecoButton(CCObject*) {
-        iadeco::Options options;
-        options.style = iadeco::Style::GriefInspired;
+        auto mod = Mod::get();
 
-        auto description = iadeco::makePreviewDescription(options);
+        const auto styleName = mod->getSettingValue<std::string>("style");
+        iadeco::Options options;
+        options.style = styleName == "TIDAL WAVE-inspired"
+            ? iadeco::Style::TidalWaveInspired
+            : iadeco::Style::GriefInspired;
+        options.density = static_cast<float>(mod->getSettingValue<double>("density"));
+        options.effects = static_cast<float>(mod->getSettingValue<double>("effects"));
+        options.complexity = static_cast<float>(mod->getSettingValue<double>("complexity"));
+
         FLAlertLayer::create(
-            "IA-Deco | Prototype",
-            description,
+            "IA-Deco | Preview prototype",
+            iadeco::makePreviewDescription(options),
             "OK"
         )->show();
     }
