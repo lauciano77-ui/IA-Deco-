@@ -239,6 +239,8 @@ class $modify(IADecoEditorUI, EditorUI) {
             const float mapHeight = std::max(24.f, previewHeight - 18.f);
             const float layoutWidth = std::max(1.f, right - left);
             const float layoutHeight = std::max(1.f, top - bottom);
+            options.layoutWidth = layoutWidth;
+            options.layoutHeight = layoutHeight;
             const float scaleX = mapWidth / 224.f;
             const float scaleY = mapHeight / 76.f;
             const unsigned int stride = std::max(1u, (objectCount + 1199u) / 1200u);
@@ -416,6 +418,8 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         const float layoutWidth = right - left;
         const float layoutHeight = top - bottom;
+        options.layoutWidth = layoutWidth;
+        options.layoutHeight = layoutHeight;
         if (blockedRects.empty() || layoutWidth < 70.f || layoutHeight < 35.f) {
             FLAlertLayer::create(
                 "IA-Deco | GENERAR",
