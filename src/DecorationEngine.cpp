@@ -52,8 +52,10 @@ std::vector<PreviewPoint> buildDecorationPlan(
     const int columns = (tidal ? 11 : 12) + static_cast<int>(complexity * 7.f);
     const float stepX = 204.f / static_cast<float>(columns - 1);
     const float stepY = 54.f / static_cast<float>(rows - 1);
-    const float objectClearance = 13.f - density * 4.f;
-    const float candidateClearance = 6.5f;
+    // The preview canvas is normalized (224x76), so world-unit-sized
+    // margins here would reject almost every candidate on dense layouts.
+    const float objectClearance = 5.5f - density * 1.5f;
+    const float candidateClearance = 4.0f;
     const int passes = 2;
 
     std::vector<PreviewPoint> suggestions;
