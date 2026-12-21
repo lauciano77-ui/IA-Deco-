@@ -486,35 +486,13 @@ class $modify(IADecoEditorUI, EditorUI) {
         // Use the same planner as the on-screen preview so the proposal and
         // generated positions are based on one shared layout-aware plan.
         const auto plan = iadeco::buildDecorationPlan(mappedLayout, options);
-        std::vector<CCPoint> generated;
-        generated.reserve(std::min<size_t>(plan.size(), 220));
-
         int created = 0;
-        const int maxObjects = 220;
-        for (size_t i = 0; i < plan.size() && created < maxObjects; ++i) {
+        // buildDecorationPlan already applies spacing and caps the plan at
+        // 220 points. Do not run a second, generation-only filter here:
+        // it made the preview show points that GENERAR silently discarded.
+        for (size_t i = 0; i < plan.size(); ++i) {
             const float x = left + ((plan[i].x - 10.f) / 204.f) * layoutWidth;
             const float y = bottom + ((plan[i].y - 6.f) / 64.f) * layoutHeight;
-
-            // Test the full expanded rectangles, not only object centers.
-            bool blocked = false;
-            for (const auto& rect : blockedRects) {
-                if (x >= rect.left && x <= rect.right && y >= rect.bottom && y <= rect.top) {
-                    blocked = true;
-                    break;
-                }
-            }
-            if (blocked) continue;
-
-            // Keep generated decorations from clustering on top of each other.
-            for (const auto& point : generated) {
-                const float dx = point.x - x;
-                const float dy = point.y - y;
-                if (dx * dx + dy * dy < 26.f * 26.f) {
-                    blocked = true;
-                    break;
-                }
-            }
-            if (blocked) continue;
 
             // Deliberately use only the known decorative object IDs already
             // used by this prototype; vary the sequence by the selected preset.
@@ -538,7 +516,6 @@ class $modify(IADecoEditorUI, EditorUI) {
 
             auto added = editor->createObject(objectID, { x, y }, false);
             if (added) {
-                generated.push_back({ x, y });
                 ++created;
             }
         }
@@ -546,7 +523,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         if (created == 0) {
             FLAlertLayer::create(
                 "IA-Deco | GENERAR",
-                "La vista previa no encontro posiciones libres que pasen la comprobacion de espacio. Prueba con un layout mas amplio o ajusta la densidad.",
+                "No se pudo crear ningun objeto de la propuesta. Prueba con otro layout o vuelve a intentarlo.",
                 "OK"
             )->show();
             return;
@@ -554,8 +531,7 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         const std::string message =
             "Se agregaron " + std::to_string(created) +
-            " objetos siguiendo la misma distribucion de la vista previa. "
-            "Se comprobaron los rectangulos del layout para reducir superposiciones. "
+            " objetos de la propuesta compartida con la vista previa. "
             "Analisis IA: " + analysis.summary + ". "
             "Esta beta aun usa motivos basicos y no crea fondos ni efectos avanzados.";
         FLAlertLayer::create("IA-Deco | BETA GENERADA", message, "OK")->show();
