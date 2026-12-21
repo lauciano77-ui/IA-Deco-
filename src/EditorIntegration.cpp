@@ -611,19 +611,28 @@ class $modify(IADecoEditorUI, EditorUI) {
                 // of leaving one isolated decorative object at every anchor.
                 // These are native GD objects, so they remain editable in the
                 // editor and are saved with the level.
-                const float detailScale = 0.42f + options.complexity * 0.18f;
-                const float offsetX = std::max(1.5f, layoutWidth / 204.f * 1.35f);
-                const float offsetY = std::max(1.5f, layoutHeight / 64.f * 1.35f);
+                // Give every cluster a slightly different rhythm so the
+                // result does not look like identical stamps repeated in rows.
+                const float phase = static_cast<float>(i) * (tidal ? 0.73f : 1.11f);
+                const float variation = 0.88f + 0.24f * (0.5f + 0.5f * std::sin(phase));
+                const float detailScale =
+                    (0.38f + options.complexity * 0.22f) * variation;
+                const float offsetX =
+                    std::max(1.5f, layoutWidth / 204.f * 1.35f) * variation;
+                const float offsetY =
+                    std::max(1.5f, layoutHeight / 64.f * 1.35f) *
+                    (0.92f + 0.16f * (0.5f + 0.5f * std::cos(phase)));
 
                 const int accentA = tidal ? 150 : 97;
                 const int accentB = tidal ? 97 : 87;
+                const float angleVariation = std::sin(phase) * 9.f;
 
                 auto accentOne = editor->createObject(
                     accentA, { x - offsetX, y + offsetY }, false
                 );
                 if (accentOne) {
                     accentOne->setScale(detailScale);
-                    accentOne->setRotation(tidal ? -24.f : 45.f);
+                    accentOne->setRotation((tidal ? -24.f : 45.f) + angleVariation);
                     ++created;
                 }
 
@@ -632,7 +641,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                 );
                 if (accentTwo) {
                     accentTwo->setScale(detailScale);
-                    accentTwo->setRotation(tidal ? 24.f : -45.f);
+                    accentTwo->setRotation((tidal ? 24.f : -45.f) - angleVariation);
                     ++created;
                 }
 
@@ -644,7 +653,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                     );
                     if (centerDetail) {
                         centerDetail->setScale(0.32f + options.complexity * 0.12f);
-                        centerDetail->setRotation(tidal ? 0.f : 45.f);
+                        centerDetail->setRotation((tidal ? 0.f : 45.f) + angleVariation * 0.5f);
                         ++created;
                     }
                 }
