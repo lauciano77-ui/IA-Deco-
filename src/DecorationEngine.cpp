@@ -126,14 +126,20 @@ std::vector<PreviewPoint> buildDecorationPlan(
         }
     }
 
-    // Keep the preview and generation workload bounded and identical.
-    // Both paths consume this exact ordered plan, with at most 220 objects.
+    // Keep preview and generation identical while making the density control
+    // affect the actual number of generated placements. The upper bound keeps
+    // editor generation responsive on Android devices.
     std::sort(suggestions.begin(), suggestions.end(),
         [](const PreviewPoint& a, const PreviewPoint& b) {
             if (a.y == b.y) return a.x < b.x;
             return a.y < b.y;
         });
-    if (suggestions.size() > 220) suggestions.resize(220);
+    const size_t maxSuggestions = static_cast<size_t>(
+        std::lround(100.f + density * 340.f)
+    );
+    if (suggestions.size() > maxSuggestions) {
+        suggestions.resize(maxSuggestions);
+    }
     return suggestions;
 }
 
