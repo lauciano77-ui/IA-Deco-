@@ -79,7 +79,8 @@ class $modify(IADecoEditorUI, EditorUI) {
                 if (!object) continue;
                 const auto rect = object->getObjectRect();
                 if (!std::isfinite(rect.origin.x) || !std::isfinite(rect.origin.y) ||
-                    !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height)) continue;
+                    !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height) ||
+                    rect.size.width <= 0.f || rect.size.height <= 0.f) continue;
                 ++validObjectCount;
                 left = std::min(left, rect.origin.x);
                 right = std::max(right, rect.origin.x + rect.size.width);
