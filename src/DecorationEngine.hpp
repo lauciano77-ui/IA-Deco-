@@ -28,6 +28,7 @@ struct PresetInfo {
 struct PreviewPoint {
     float x;
     float y;
+    float radius = 0.f;
 };
 
 // A style-specific motif used by the visual preview. It is a blueprint only;
