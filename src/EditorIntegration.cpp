@@ -108,6 +108,7 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         const auto style = Mod::get()->getSettingValue<std::string>("style");
         const bool tidal = style == "TIDAL WAVE-inspired";
+        panel->setColor(tidal ? ccc3(7, 20, 34) : ccc3(27, 5, 12));
         iadeco::Options options;
         options.style = tidal ? iadeco::Style::TidalWaveInspired : iadeco::Style::GriefInspired;
         options.density = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f);
@@ -169,8 +170,8 @@ class $modify(IADecoEditorUI, EditorUI) {
         if (griefLabel && tidalLabel) {
             griefLabel->setScale(0.42f);
             tidalLabel->setScale(0.42f);
-            griefLabel->setColor(tidal ? ccc3(175, 185, 205) : ccc3(255, 115, 165));
-            tidalLabel->setColor(tidal ? ccc3(90, 225, 245) : ccc3(175, 185, 205));
+            griefLabel->setColor(tidal ? ccc3(175, 185, 205) : ccc3(255, 55, 75));
+            tidalLabel->setColor(tidal ? ccc3(55, 235, 255) : ccc3(175, 185, 205));
             auto griefButton = CCMenuItemLabel::create(
                 griefLabel, this, menu_selector(IADecoEditorUI::onIADecoGrief)
             );
@@ -341,10 +342,6 @@ class $modify(IADecoEditorUI, EditorUI) {
                     drawing->drawSegment(
                         { point.x - r, point.y }, { point.x, point.y + r },
                         accentWidth + options.effects * 1.3f, glowColor
-                    );
-                    drawing->drawSegment(
-                        { point.x - r, point.y }, { point.x, point.y + r },
-                        accentWidth, suggestionColor
                     );
                     drawing->drawSegment(
                         { point.x - r, point.y }, { point.x, point.y + r },
