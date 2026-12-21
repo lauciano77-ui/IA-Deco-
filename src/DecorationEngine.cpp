@@ -4,6 +4,7 @@
 #include <cmath>
 #include <sstream>
 #include <limits>
+#include <utility>
 
 namespace iadeco {
 
@@ -48,14 +49,58 @@ std::vector<PreviewPoint> buildDecorationPlan(
     const bool tidal = options.style == Style::TidalWaveInspired;
     if (occupied.size() < 2) return {};
 
-    // Work in spatial order. Editor insertion order is not guaranteed to follow
-    // the visible contour, so using it directly creates arbitrary tangents.
+    // Keep the original sample cloud: sorting only by X breaks vertical,
+    // diagonal and curved structures. Local PCA estimates each contour tangent
+    // from nearby points, so decoration follows the actual shape more naturally.
     std::vector<PreviewPoint> ordered = occupied;
-    std::sort(ordered.begin(), ordered.end(),
-        [](const PreviewPoint& a, const PreviewPoint& b) {
-            if (std::fabs(a.x - b.x) > 0.01f) return a.x < b.x;
-            return a.y < b.y;
-        });
+    const auto estimateTangent = [&](size_t centerIndex) {
+        const auto& center = ordered[centerIndex];
+        struct Neighbor { float distance2; float dx; float dy; };
+        std::vector<Neighbor> nearest;
+        nearest.reserve(10);
+        constexpr float radius2 = 18.f * 18.f;
+        for (size_t j = 0; j < ordered.size(); ++j) {
+            if (j == centerIndex) continue;
+            const float dx = ordered[j].x - center.x;
+            const float dy = ordered[j].y - center.y;
+            const float d2 = dx * dx + dy * dy;
+            if (d2 > radius2 || d2 < 0.01f) continue;
+            nearest.push_back({d2, dx, dy});
+        }
+        if (nearest.size() > 10) {
+            std::nth_element(nearest.begin(), nearest.begin() + 10, nearest.end(),
+                [](const Neighbor& a, const Neighbor& b) {
+                    return a.distance2 < b.distance2;
+                });
+            nearest.resize(10);
+        }
+        if (nearest.size() < 2) return std::pair<float, float>{1.f, 0.f};
+
+        float meanX = 0.f, meanY = 0.f, weightSum = 0.f;
+        for (const auto& n : nearest) {
+            const float weight = 1.f / std::max(1.f, std::sqrt(n.distance2));
+            meanX += n.dx * weight;
+            meanY += n.dy * weight;
+            weightSum += weight;
+        }
+        meanX /= weightSum;
+        meanY /= weightSum;
+        float xx = 0.f, yy = 0.f, xy = 0.f;
+        for (const auto& n : nearest) {
+            const float weight = 1.f / std::max(1.f, std::sqrt(n.distance2));
+            const float dx = n.dx - meanX;
+            const float dy = n.dy - meanY;
+            xx += weight * dx * dx;
+            yy += weight * dy * dy;
+            xy += weight * dx * dy;
+        }
+        const float angle = 0.5f * std::atan2(2.f * xy, xx - yy);
+        float tx = std::cos(angle);
+        float ty = std::sin(angle);
+        // Consistent orientation prevents sudden normal flips along the path.
+        if (tx < 0.f) { tx = -tx; ty = -ty; }
+        return std::pair<float, float>{tx, ty};
+    };
 
     const float worldWidth = std::max(1.f, options.layoutWidth);
     const float worldHeight = std::max(1.f, options.layoutHeight);
@@ -106,19 +151,9 @@ std::vector<PreviewPoint> buildDecorationPlan(
 
     for (size_t i = 0; i < ordered.size(); i += stride) {
         const auto& point = ordered[i];
-        const size_t before = i > 0 ? i - 1 : i;
-        const size_t after = std::min(i + 1, ordered.size() - 1);
-        float tangentX = ordered[after].x - ordered[before].x;
-        float tangentY = ordered[after].y - ordered[before].y;
-        float tangentLength = std::sqrt(tangentX * tangentX + tangentY * tangentY);
-
-        if (tangentLength < 0.01f) {
-            tangentX = 1.f;
-            tangentY = 0.f;
-            tangentLength = 1.f;
-        }
-        tangentX /= tangentLength;
-        tangentY /= tangentLength;
+        const auto tangent = estimateTangent(i);
+        const float tangentX = tangent.first;
+        const float tangentY = tangent.second;
         const float normalX = -tangentY;
         const float normalY = tangentX;
 
@@ -127,8 +162,11 @@ std::vector<PreviewPoint> buildDecorationPlan(
         const float baseOffset = std::clamp(point.radius, 0.f, 14.f) +
             (tidal ? 4.0f : 3.4f) + wave;
 
-        // Main contour layer: alternating sides preserve a readable silhouette.
-        const float side = (i / stride) % 2 == 0 ? 1.f : -1.f;
+        // Hold each side for a short arc, then transition smoothly. This avoids
+        // the tooth-like left/right alternation of the early prototype.
+        const float sideWave = std::sin(static_cast<float>(i / stride) *
+            (tidal ? 0.105f : 0.16f) + 0.35f);
+        const float side = sideWave >= 0.f ? 1.f : -1.f;
         tryAdd(
             point.x + normalX * baseOffset * side + tangentX * wave * 0.35f,
             point.y + normalY * baseOffset * side + tangentY * wave * 0.35f,
