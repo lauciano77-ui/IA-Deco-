@@ -576,9 +576,22 @@ class $modify(IADecoEditorUI, EditorUI) {
         // generated positions are based on one shared layout-aware plan.
         const auto plan = iadeco::buildDecorationPlan(mappedLayout, options);
         int created = 0;
+        // Secondary pieces must also respect the original layout. The main
+        // anchor is already filtered by buildDecorationPlan, but its layered
+        // accents used to be placed blindly and could land inside nearby blocks.
+        const auto canPlaceDetail = [&](float normalizedX, float normalizedY) {
+            for (const auto& occupied : mappedLayout) {
+                const float dx = occupied.x - normalizedX;
+                const float dy = occupied.y - normalizedY;
+                const float safeRadius = std::clamp(occupied.radius, 0.f, 14.f) + 1.65f;
+                if (dx * dx + dy * dy < safeRadius * safeRadius) {
+                    return false;
+                }
+            }
+            return true;
+        };
         // buildDecorationPlan already applies spacing and caps the plan at
-        // 220 points. Do not run a second, generation-only filter here:
-        // it made the preview show points that GENERAR silently discarded.
+        // 220 anchors. Secondary details are independently collision-checked.
         for (size_t i = 0; i < plan.size(); ++i) {
             const float x = left + ((plan[i].x - 10.f) / 204.f) * layoutWidth;
             const float y = bottom + ((plan[i].y - 6.f) / 64.f) * layoutHeight;
@@ -627,34 +640,49 @@ class $modify(IADecoEditorUI, EditorUI) {
                 const int accentB = tidal ? 97 : 87;
                 const float angleVariation = std::sin(phase) * 9.f;
 
-                auto accentOne = editor->createObject(
-                    accentA, { x - offsetX, y + offsetY }, false
-                );
-                if (accentOne) {
-                    accentOne->setScale(detailScale);
-                    accentOne->setRotation((tidal ? -24.f : 45.f) + angleVariation);
-                    ++created;
+                const float normalizedOffsetX = offsetX / layoutWidth * 204.f;
+                const float normalizedOffsetY = offsetY / layoutHeight * 64.f;
+                const float accentOneX = plan[i].x - normalizedOffsetX;
+                const float accentOneY = plan[i].y + normalizedOffsetY;
+                if (canPlaceDetail(accentOneX, accentOneY)) {
+                    auto accentOne = editor->createObject(
+                        accentA, { x - offsetX, y + offsetY }, false
+                    );
+                    if (accentOne) {
+                        accentOne->setScale(detailScale);
+                        accentOne->setRotation((tidal ? -24.f : 45.f) + angleVariation);
+                        ++created;
+                    }
                 }
 
-                auto accentTwo = editor->createObject(
-                    accentB, { x + offsetX, y - offsetY }, false
-                );
-                if (accentTwo) {
-                    accentTwo->setScale(detailScale);
-                    accentTwo->setRotation((tidal ? 24.f : -45.f) - angleVariation);
-                    ++created;
+                const float accentTwoX = plan[i].x + normalizedOffsetX;
+                const float accentTwoY = plan[i].y - normalizedOffsetY;
+                if (canPlaceDetail(accentTwoX, accentTwoY)) {
+                    auto accentTwo = editor->createObject(
+                        accentB, { x + offsetX, y - offsetY }, false
+                    );
+                    if (accentTwo) {
+                        accentTwo->setScale(detailScale);
+                        accentTwo->setRotation((tidal ? 24.f : -45.f) - angleVariation);
+                        ++created;
+                    }
                 }
 
                 // A third, smaller center detail is reserved for higher
                 // complexity so the setting changes the actual level output.
                 if (options.complexity >= 0.65f) {
-                    auto centerDetail = editor->createObject(
-                        tidal ? 134 : 53, { x, y }, false
-                    );
-                    if (centerDetail) {
-                        centerDetail->setScale(0.32f + options.complexity * 0.12f);
-                        centerDetail->setRotation((tidal ? 0.f : 45.f) + angleVariation * 0.5f);
-                        ++created;
+                    const float detailX = plan[i].x;
+                    const float detailY = plan[i].y + normalizedOffsetY * 1.8f;
+                    if (canPlaceDetail(detailX, detailY)) {
+                        auto centerDetail = editor->createObject(
+                            tidal ? 134 : 53,
+                            { x, y + offsetY * 1.8f }, false
+                        );
+                        if (centerDetail) {
+                            centerDetail->setScale(0.32f + options.complexity * 0.12f);
+                            centerDetail->setRotation((tidal ? 0.f : 45.f) + angleVariation * 0.5f);
+                            ++created;
+                        }
                     }
                 }
             }
