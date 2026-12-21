@@ -640,14 +640,22 @@ class $modify(IADecoEditorUI, EditorUI) {
                 cocos2d::ccColor3B anchorColor;
                 cocos2d::ccColor3B glowColor;
                 if (tidal) {
-                    switch (i % 5) {
-                        case 0: anchorColor = ccc3(42, 225, 255); break;
-                        case 1: anchorColor = ccc3(30, 112, 255); break;
-                        case 2: anchorColor = ccc3(112, 88, 255); break;
-                        case 3: anchorColor = ccc3(55, 255, 195); break;
-                        default: anchorColor = ccc3(205, 250, 255); break;
+                    // Eight-color tropical ocean palette: cyan, electric blue,
+                    // turquoise, aqua, violet, coral and pearl highlights.
+                    switch (i % 8) {
+                        case 0: anchorColor = ccc3(35, 235, 255); break;
+                        case 1: anchorColor = ccc3(35, 125, 255); break;
+                        case 2: anchorColor = ccc3(40, 255, 205); break;
+                        case 3: anchorColor = ccc3(120, 95, 255); break;
+                        case 4: anchorColor = ccc3(255, 105, 185); break;
+                        case 5: anchorColor = ccc3(255, 190, 85); break;
+                        case 6: anchorColor = ccc3(180, 255, 245); break;
+                        default: anchorColor = ccc3(235, 250, 255); break;
                     }
-                    glowColor = (i % 3 == 0) ? ccc3(90, 245, 255) : ccc3(25, 145, 255);
+                    glowColor = (i % 4 == 0) ? ccc3(105, 250, 255)
+                        : (i % 4 == 1) ? ccc3(100, 135, 255)
+                        : (i % 4 == 2) ? ccc3(75, 255, 205)
+                        : ccc3(220, 125, 255);
                 } else {
                     switch (i % 4) {
                         case 0: anchorColor = ccc3(245, 35, 58); break;
@@ -714,7 +722,10 @@ class $modify(IADecoEditorUI, EditorUI) {
                         accentOne->setScale(detailScale);
                         accentOne->setRotation((tidal ? -24.f : 45.f) + angleVariation);
                         accentOne->setObjectColor(tidal
-                            ? (i % 2 == 0 ? ccc3(85, 245, 255) : ccc3(40, 155, 255))
+                            ? (i % 4 == 0 ? ccc3(80, 255, 225)
+                              : i % 4 == 1 ? ccc3(105, 145, 255)
+                              : i % 4 == 2 ? ccc3(255, 125, 195)
+                              : ccc3(255, 205, 105))
                             : (i % 2 == 0 ? ccc3(255, 65, 72) : ccc3(145, 8, 28)));
                         if (options.effects > 0.68f && i % 7 == 0) {
                             accentOne->addEmptyGlow();
@@ -736,7 +747,10 @@ class $modify(IADecoEditorUI, EditorUI) {
                         accentTwo->setScale(detailScale);
                         accentTwo->setRotation((tidal ? 24.f : -45.f) - angleVariation);
                         accentTwo->setObjectColor(tidal
-                            ? (i % 3 == 0 ? ccc3(185, 255, 255) : ccc3(30, 205, 235))
+                            ? (i % 4 == 0 ? ccc3(185, 255, 255)
+                              : i % 4 == 1 ? ccc3(65, 220, 255)
+                              : i % 4 == 2 ? ccc3(175, 125, 255)
+                              : ccc3(95, 255, 175))
                             : (i % 3 == 0 ? ccc3(255, 125, 95) : ccc3(190, 12, 35)));
                         registerGenerated(accentTwoX, accentTwoY);
                         ++created;
