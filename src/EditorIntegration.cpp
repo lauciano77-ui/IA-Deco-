@@ -71,12 +71,16 @@ class $modify(IADecoEditorUI, EditorUI) {
         float right = std::numeric_limits<float>::lowest();
         float bottom = std::numeric_limits<float>::max();
         float top = std::numeric_limits<float>::lowest();
+        unsigned int validObjectCount = 0;
 
         if (objects) {
             for (unsigned int i = 0; i < objectCount; ++i) {
                 auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
                 if (!object) continue;
                 const auto rect = object->getObjectRect();
+                if (!std::isfinite(rect.origin.x) || !std::isfinite(rect.origin.y) ||
+                    !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height)) continue;
+                ++validObjectCount;
                 left = std::min(left, rect.origin.x);
                 right = std::max(right, rect.origin.x + rect.size.width);
                 bottom = std::min(bottom, rect.origin.y);
@@ -85,8 +89,8 @@ class $modify(IADecoEditorUI, EditorUI) {
         }
 
         const auto winSize = CCDirector::sharedDirector()->getWinSize();
-        const float panelWidth = std::min(380.f, winSize.width - 24.f);
-        const float panelHeight = std::min(310.f, winSize.height - 30.f);
+        const float panelWidth = std::max(260.f, std::min(380.f, winSize.width - 24.f));
+        const float panelHeight = std::max(260.f, std::min(310.f, winSize.height - 30.f));
         auto panel = CCLayerColor::create(ccc4(8, 13, 27, 248), panelWidth, panelHeight);
         if (!panel) {
             FLAlertLayer::create("IA-Deco", "Could not create the decoration panel.", "OK")->show();
@@ -97,6 +101,11 @@ class $modify(IADecoEditorUI, EditorUI) {
         panel->setAnchorPoint({ 0.f, 0.f });
         panel->setPosition({ 12.f, (winSize.height - panelHeight) * 0.5f });
 
+        const bool hasUsableLayout = validObjectCount > 0 &&
+            std::isfinite(left) && std::isfinite(right) &&
+            std::isfinite(bottom) && std::isfinite(top) &&
+            (right - left) > 1.f && (top - bottom) > 1.f;
+
         const auto style = Mod::get()->getSettingValue<std::string>("style");
         const bool tidal = style == "TIDAL WAVE-inspired";
         iadeco::Options options;
@@ -106,13 +115,19 @@ class $modify(IADecoEditorUI, EditorUI) {
         options.complexity = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("complexity")), 0.f, 1.f);
         const bool assistantEnabled = Mod::get()->getSettingValue<bool>("intelligent-assistant");
 
-        const ccColor3B accent = tidal ? ccc3(40, 205, 235) : ccc3(245, 75, 135);
+        const ccColor3B accent = tidal ? ccc3(35, 225, 255) : ccc3(190, 20, 38);
         const ccColor4F objectColor = tidal
-            ? ccColor4F{ 0.20f, 0.82f, 1.00f, 0.95f }
-            : ccColor4F{ 1.00f, 0.36f, 0.62f, 0.95f };
+            ? ccColor4F{ 0.22f, 0.90f, 1.00f, 1.00f }
+            : ccColor4F{ 0.92f, 0.04f, 0.10f, 1.00f };
         const ccColor4F suggestionColor = tidal
-            ? ccColor4F{ 0.45f, 1.00f, 0.82f, 0.95f }
-            : ccColor4F{ 1.00f, 0.78f, 0.30f, 0.95f };
+            ? ccColor4F{ 0.30f, 1.00f, 0.72f, 1.00f }
+            : ccColor4F{ 0.72f, 0.015f, 0.045f, 1.00f };
+        const ccColor4F glowColor = tidal
+            ? ccColor4F{ 0.08f, 0.62f, 1.00f, 0.20f }
+            : ccColor4F{ 0.85f, 0.015f, 0.035f, 0.22f };
+        const ccColor4F flashColor = tidal
+            ? ccColor4F{ 0.72f, 1.00f, 1.00f, 0.85f }
+            : ccColor4F{ 1.00f, 0.28f, 0.22f, 0.88f };
 
         // Header and section labels.
         auto title = CCLabelBMFont::create("IA-DECO", "bigFont.fnt");
@@ -239,8 +254,8 @@ class $modify(IADecoEditorUI, EditorUI) {
 
             const float mapWidth = panelWidth - 48.f;
             const float mapHeight = std::max(24.f, previewHeight - 18.f);
-            const float layoutWidth = std::max(1.f, right - left);
-            const float layoutHeight = std::max(1.f, top - bottom);
+            const float layoutWidth = hasUsableLayout ? std::max(1.f, right - left) : 1.f;
+            const float layoutHeight = hasUsableLayout ? std::max(1.f, top - bottom) : 1.f;
             options.layoutWidth = layoutWidth;
             options.layoutHeight = layoutHeight;
             const float scaleX = mapWidth / 224.f;
@@ -249,16 +264,21 @@ class $modify(IADecoEditorUI, EditorUI) {
             std::vector<iadeco::PreviewPoint> mappedObjects;
             mappedObjects.reserve(std::min(objectCount, 1200u));
 
-            if (objects && objectCount > 0) {
+            if (objects && objectCount > 0 && hasUsableLayout) {
                 for (unsigned int i = 0; i < objectCount; i += stride) {
                     auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
                     if (!object) continue;
                     const auto rect = object->getObjectRect();
                     const float centerX = rect.origin.x + rect.size.width * 0.5f;
                     const float centerY = rect.origin.y + rect.size.height * 0.5f;
+                    const float footprint = std::max(
+                        rect.size.width / layoutWidth * 204.f,
+                        rect.size.height / layoutHeight * 64.f
+                    ) * 0.5f;
                     const iadeco::PreviewPoint point{
                         10.f + ((centerX - left) / layoutWidth) * 204.f,
-                        6.f + ((centerY - bottom) / layoutHeight) * 64.f
+                        6.f + ((centerY - bottom) / layoutHeight) * 64.f,
+                        std::clamp(footprint, 0.f, 14.f)
                     };
                     mappedObjects.push_back(point);
                     drawing->drawDot({ point.x * scaleX + 4.f, point.y * scaleY + 5.f }, 1.45f, objectColor);
@@ -267,11 +287,28 @@ class $modify(IADecoEditorUI, EditorUI) {
 
             const auto analysis = iadeco::analyzeLayout(mappedObjects);
             if (assistantEnabled) iadeco::applyIntelligentTuning(options, analysis);
-            const auto suggestions = iadeco::buildDecorationPlan(mappedObjects, options);
+            const auto suggestions = hasUsableLayout
+                ? iadeco::buildDecorationPlan(mappedObjects, options)
+                : std::vector<iadeco::PreviewPoint>{};
+
+            if (!hasUsableLayout) {
+                auto emptyLabel = CCLabelBMFont::create(
+                    "ADD A LAYOUT TO START", "goldFont.fnt"
+                );
+                if (emptyLabel) {
+                    emptyLabel->setPosition({ mapWidth * 0.5f + 4.f, mapHeight * 0.5f + 5.f });
+                    emptyLabel->setScale(0.42f);
+                    emptyLabel->setColor(ccc3(180, 195, 215));
+                    drawing->addChild(emptyLabel);
+                }
+            }
             const auto marks = iadeco::buildPreviewMarks(suggestions, options);
             const float accentWidth = 0.65f + options.effects * 1.0f;
             for (const auto& mark : marks) {
                 const CCPoint point{ mark.position.x * scaleX + 4.f, mark.position.y * scaleY + 5.f };
+                // Layered translucent strokes simulate a glow halo in preview.
+                const float halo = mark.size * (1.8f + options.effects * 1.4f);
+                drawing->drawDot(point, halo, glowColor);
                 if (mark.flowing) {
                     // TIDAL WAVE-inspired flowing ribbons in the preview.
                     const float span = mark.size * 1.7f;
@@ -281,13 +318,24 @@ class $modify(IADecoEditorUI, EditorUI) {
                         const float x = point.x - span + t * span * 2.f;
                         const float y = point.y + std::sin(mark.phase + t * 3.14159f) * mark.size * 0.62f;
                         const CCPoint next{ x, y };
+                        drawing->drawSegment(previous, next, accentWidth + options.effects * 1.4f, glowColor);
                         drawing->drawSegment(previous, next, accentWidth, suggestionColor);
                         previous = next;
                     }
-                    drawing->drawDot(point, 0.8f + options.effects, objectColor);
+                    drawing->drawDot(point, 0.8f + options.effects, flashColor);
+                    drawing->drawDot(point, 0.45f + options.effects * 0.45f, objectColor);
                 } else {
                     // GRIEF-inspired sharp diamond / cross motifs.
                     const float r = mark.size;
+                    // Crimson outer diamond, bright red core and periodic flash rays.
+                    drawing->drawSegment(
+                        { point.x - r, point.y }, { point.x, point.y + r },
+                        accentWidth + options.effects * 1.3f, glowColor
+                    );
+                    drawing->drawSegment(
+                        { point.x - r, point.y }, { point.x, point.y + r },
+                        accentWidth, suggestionColor
+                    );
                     drawing->drawSegment(
                         { point.x - r, point.y }, { point.x, point.y + r },
                         accentWidth, suggestionColor
@@ -402,11 +450,8 @@ class $modify(IADecoEditorUI, EditorUI) {
             return;
         }
 
-        // Read exact layout bounds and preserve each original object's rectangle.
-        struct OccupiedRect { float left, right, bottom, top; };
-        std::vector<OccupiedRect> blockedRects;
+        // Read exact, finite layout bounds. Invalid objects are skipped.
         std::vector<iadeco::PreviewPoint> mappedLayout;
-        blockedRects.reserve(objects->count());
         mappedLayout.reserve(std::min(objects->count(), 1200u));
 
         float left = std::numeric_limits<float>::max();
@@ -415,11 +460,15 @@ class $modify(IADecoEditorUI, EditorUI) {
         float top = std::numeric_limits<float>::lowest();
 
         const unsigned int objectCount = objects->count();
+        unsigned int validObjectCount = 0;
         const unsigned int stride = std::max(1u, (objectCount + 1199u) / 1200u);
         for (unsigned int i = 0; i < objectCount; ++i) {
             auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
             if (!object) continue;
             const auto rect = object->getObjectRect();
+            if (!std::isfinite(rect.origin.x) || !std::isfinite(rect.origin.y) ||
+                !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height)) continue;
+            ++validObjectCount;
             const float l = rect.origin.x;
             const float r = rect.origin.x + rect.size.width;
             const float b = rect.origin.y;
@@ -428,10 +477,6 @@ class $modify(IADecoEditorUI, EditorUI) {
             right = std::max(right, r);
             bottom = std::min(bottom, b);
             top = std::max(top, t);
-            // Keep a small safety margin; the previous 10-unit padding
-            // rejected nearly every planned point on compact layouts.
-            blockedRects.push_back({ l - 2.5f, r + 2.5f, b - 2.5f, t + 2.5f });
-
             if (i % stride == 0) {
                 const float cx = (l + r) * 0.5f;
                 const float cy = (b + t) * 0.5f;
@@ -444,7 +489,8 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         const float layoutWidth = right - left;
         const float layoutHeight = top - bottom;
-        if (blockedRects.empty() || layoutWidth < 70.f || layoutHeight < 35.f) {
+        if (validObjectCount == 0 || !std::isfinite(layoutWidth) ||
+            !std::isfinite(layoutHeight) || layoutWidth < 70.f || layoutHeight < 35.f) {
             FLAlertLayer::create(
                 "IA-Deco | GENERAR",
                 "El layout es demasiado pequeno para generar una propuesta segura. Agrega mas estructura y vuelve a probar.",
@@ -461,9 +507,14 @@ class $modify(IADecoEditorUI, EditorUI) {
             const auto rect = object->getObjectRect();
             const float cx = rect.origin.x + rect.size.width * 0.5f;
             const float cy = rect.origin.y + rect.size.height * 0.5f;
+            const float footprint = std::max(
+                rect.size.width / layoutWidth * 204.f,
+                rect.size.height / layoutHeight * 64.f
+            ) * 0.5f;
             mappedLayout.push_back({
                 10.f + ((cx - left) / layoutWidth) * 204.f,
-                6.f + ((cy - bottom) / layoutHeight) * 64.f
+                6.f + ((cy - bottom) / layoutHeight) * 64.f,
+                std::clamp(footprint, 0.f, 14.f)
             });
         }
 
