@@ -55,11 +55,16 @@ std::vector<PreviewPoint> buildDecorationPlan(
     // The preview canvas is normalized (224x76), so world-unit-sized
     // margins here would reject almost every candidate on dense layouts.
     const float objectClearance = 5.5f - density * 1.5f;
-    const float candidateClearance = 4.0f;
-    const float worldGap = 26.f;
+    // Density now changes the spacing between decoration candidates as well
+    // as the final cap, so low/medium/high settings produce visibly different
+    // plans instead of merely changing a mostly unreachable upper limit.
+    const float candidateClearance = 5.0f - density * 1.5f;
+    const float worldGap = 34.f - density * 12.f;
     const float worldWidth = std::max(1.f, options.layoutWidth);
     const float worldHeight = std::max(1.f, options.layoutHeight);
-    const int passes = 2;
+    // Add staggered composition layers progressively with density.
+    // The same planner is consumed by preview and generation.
+    const int passes = 1 + static_cast<int>(std::lround(density * 2.f));
 
     std::vector<PreviewPoint> suggestions;
     suggestions.reserve(static_cast<size_t>(rows * columns * passes));
