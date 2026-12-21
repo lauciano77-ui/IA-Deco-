@@ -2,6 +2,7 @@
 #include <Geode/modify/EditorUI.hpp>
 
 #include "DecorationEngine.hpp"
+#include "AIPlanner.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -103,6 +104,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         options.density = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f);
         options.effects = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("effects")), 0.f, 1.f);
         options.complexity = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("complexity")), 0.f, 1.f);
+        const bool assistantEnabled = Mod::get()->getSettingValue<bool>("intelligent-assistant");
 
         const ccColor3B accent = tidal ? ccc3(40, 205, 235) : ccc3(245, 75, 135);
         const ccColor4F objectColor = tidal
@@ -263,6 +265,8 @@ class $modify(IADecoEditorUI, EditorUI) {
                 }
             }
 
+            const auto analysis = iadeco::analyzeLayout(mappedObjects);
+            if (assistantEnabled) iadeco::applyIntelligentTuning(options, analysis);
             const auto suggestions = iadeco::buildDecorationPlan(mappedObjects, options);
             const auto marks = iadeco::buildPreviewMarks(suggestions, options);
             const float accentWidth = 0.65f + options.effects * 1.0f;
@@ -321,6 +325,22 @@ class $modify(IADecoEditorUI, EditorUI) {
             panel->addChild(stats, 5);
         }
 
+        auto assistantMenu = CCMenu::create();
+        assistantMenu->setPosition({ 0.f, 0.f });
+        auto assistantLabel = CCLabelBMFont::create(
+            assistantEnabled ? "IA INTELIGENTE: ON" : "IA INTELIGENTE: OFF", "goldFont.fnt"
+        );
+        if (assistantLabel) {
+            assistantLabel->setScale(0.34f);
+            assistantLabel->setColor(assistantEnabled ? ccc3(90, 225, 175) : ccc3(155, 165, 185));
+            auto assistantButton = CCMenuItemLabel::create(
+                assistantLabel, this, menu_selector(IADecoEditorUI::onIADecoToggleAssistant)
+            );
+            assistantButton->setPosition({ panelWidth * 0.5f, 59.f });
+            assistantMenu->addChild(assistantButton);
+        }
+        panel->addChild(assistantMenu, 10);
+
         auto generateMenu = CCMenu::create();
         generateMenu->setPosition({ 0.f, 0.f });
         auto generateLabel = CCLabelBMFont::create("GENERAR", "bigFont.fnt");
@@ -361,6 +381,12 @@ class $modify(IADecoEditorUI, EditorUI) {
 
     void onIADecoTidal(CCObject*) {
         Mod::get()->setSettingValue<std::string>("style", "TIDAL WAVE-inspired");
+        this->refreshPanel();
+    }
+
+    void onIADecoToggleAssistant(CCObject*) {
+        const bool enabled = Mod::get()->getSettingValue<bool>("intelligent-assistant");
+        Mod::get()->setSettingValue<bool>("intelligent-assistant", !enabled);
         this->refreshPanel();
     }
 
@@ -451,6 +477,12 @@ class $modify(IADecoEditorUI, EditorUI) {
         options.layoutWidth = layoutWidth;
         options.layoutHeight = layoutHeight;
 
+        // The local intelligent planner analyzes occupied/empty layout zones.
+        // It is deterministic and runs offline; it is not a cloud or conscious AI.
+        const auto analysis = iadeco::analyzeLayout(mappedLayout);
+        const bool assistantEnabled = Mod::get()->getSettingValue<bool>("intelligent-assistant");
+        if (assistantEnabled) iadeco::applyIntelligentTuning(options, analysis);
+
         // Use the same planner as the on-screen preview so the proposal and
         // generated positions are based on one shared layout-aware plan.
         const auto plan = iadeco::buildDecorationPlan(mappedLayout, options);
@@ -524,6 +556,7 @@ class $modify(IADecoEditorUI, EditorUI) {
             "Se agregaron " + std::to_string(created) +
             " objetos siguiendo la misma distribucion de la vista previa. "
             "Se comprobaron los rectangulos del layout para reducir superposiciones. "
+            "Analisis IA: " + analysis.summary + ". "
             "Esta beta aun usa motivos basicos y no crea fondos ni efectos avanzados.";
         FLAlertLayer::create("IA-Deco | BETA GENERADA", message, "OK")->show();
         log::info("IA-Deco: generated {} preview-matched objects ({})", created, tidal ? "TIDAL WAVE" : "GRIEF");
