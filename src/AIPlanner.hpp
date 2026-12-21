@@ -13,6 +13,8 @@ struct LayoutAnalysis {
     int occupiedZones = 0;
     int totalZones = 24;
     float coverage = 0.f;
+    float concentration = 0.f;
+    float edgeCoverage = 0.f;
     float recommendedDensity = 0.5f;
     std::string summary;
 };
