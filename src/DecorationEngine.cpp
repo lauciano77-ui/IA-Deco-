@@ -115,12 +115,14 @@ std::vector<PreviewPoint> buildDecorationPlan(
         }
     }
 
-    // Stable ordering makes preview and generation deterministic.
+    // Keep the preview and generation workload bounded and identical.
+    // Both paths consume this exact ordered plan, with at most 220 objects.
     std::sort(suggestions.begin(), suggestions.end(),
         [](const PreviewPoint& a, const PreviewPoint& b) {
             if (a.y == b.y) return a.x < b.x;
             return a.y < b.y;
         });
+    if (suggestions.size() > 220) suggestions.resize(220);
     return suggestions;
 }
 
