@@ -8,9 +8,6 @@ namespace iadeco {
 
 LayoutAnalysis analyzeLayout(const std::vector<PreviewPoint>& points) {
     LayoutAnalysis result;
-
-    // Divide the normalized editor layout into 8 columns x 3 vertical bands.
-    // Ignore invalid coordinates so malformed objects cannot corrupt the analysis.
     std::array<unsigned int, 24> zoneCounts{};
     unsigned int edgeObjects = 0;
     unsigned int busiestZone = 0;
@@ -28,8 +25,14 @@ LayoutAnalysis analyzeLayout(const std::vector<PreviewPoint>& points) {
         }
     }
 
+    unsigned int occupiedObjects = 0;
+    float occupiedZoneMean = 0.f;
     for (const auto count : zoneCounts) {
-        if (count > 0) ++result.occupiedZones;
+        if (count > 0) {
+            ++result.occupiedZones;
+            occupiedObjects += count;
+            occupiedZoneMean += static_cast<float>(count);
+        }
         busiestZone = std::max(busiestZone, count);
     }
 
@@ -40,16 +43,32 @@ LayoutAnalysis analyzeLayout(const std::vector<PreviewPoint>& points) {
     result.edgeCoverage = result.objectCount == 0 ? 0.f :
         static_cast<float>(edgeObjects) / static_cast<float>(result.objectCount);
 
-    // Ozi balances three signals: how much of the canvas is occupied,
-    // whether objects pile up in one zone, and whether the layout hugs its edges.
+    // Measure unevenness only across occupied zones. Empty space is already
+    // represented by coverage, so it must not inflate this second signal.
+    if (result.occupiedZones > 1 && occupiedObjects > 0) {
+        occupiedZoneMean /= static_cast<float>(result.occupiedZones);
+        float variance = 0.f;
+        for (const auto count : zoneCounts) {
+            if (count == 0) continue;
+            const float delta = static_cast<float>(count) - occupiedZoneMean;
+            variance += delta * delta;
+        }
+        variance /= static_cast<float>(result.occupiedZones);
+        result.zoneImbalance = std::clamp(
+            std::sqrt(variance) / std::max(1.f, occupiedZoneMean), 0.f, 1.f
+        );
+    }
+
     const float concentrationPenalty = std::clamp(
         (result.concentration - 0.12f) * 0.9f, 0.f, 0.22f
     );
     const float edgePenalty = std::clamp(
         (result.edgeCoverage - 0.62f) * 0.16f, 0.f, 0.07f
     );
+    const float imbalancePenalty = result.zoneImbalance * 0.055f;
     result.recommendedDensity = std::clamp(
-        0.78f - result.coverage * 0.48f - concentrationPenalty - edgePenalty,
+        0.78f - result.coverage * 0.48f - concentrationPenalty -
+        edgePenalty - imbalancePenalty,
         0.24f, 0.78f
     );
 
@@ -57,8 +76,8 @@ LayoutAnalysis analyzeLayout(const std::vector<PreviewPoint>& points) {
         result.summary = "pocos objetos validos; el analisis tiene precision limitada";
     } else if (result.coverage < 0.30f) {
         result.summary = "layout disperso; hay muchas zonas libres para decorar";
-    } else if (result.concentration > 0.22f) {
-        result.summary = "hay acumulacion en pocas zonas; se limita la densidad";
+    } else if (result.concentration > 0.22f || result.zoneImbalance > 0.68f) {
+        result.summary = "distribucion irregular; Ozi reduce la carga en zonas saturadas";
     } else if (result.coverage > 0.72f) {
         result.summary = "layout muy extendido; se recomienda decoracion controlada";
     } else if (result.edgeCoverage > 0.72f) {
@@ -76,15 +95,12 @@ void applyIntelligentTuning(Options& options, const LayoutAnalysis& analysis) {
     const float userDensity = std::clamp(options.density, 0.f, 1.f);
     const float userComplexity = std::clamp(options.complexity, 0.f, 1.f);
 
-    // Respect the user's slider while allowing Ozi to make a measured adjustment.
     options.density = std::clamp(
         userDensity * 0.65f + analysis.recommendedDensity * 0.35f,
         0.05f, 1.f
     );
     options.complexity = userComplexity;
 
-    // Very small layouts get a gentler first pass; dense or clustered layouts
-    // get simpler motifs to reduce visual clutter.
     if (analysis.objectCount < 12) {
         options.density = std::min(options.density, 0.48f);
         options.complexity *= 0.82f;
@@ -98,10 +114,17 @@ void applyIntelligentTuning(Options& options, const LayoutAnalysis& analysis) {
         );
         options.complexity *= (1.f - clusterPenalty);
     }
+
+    // Unevenly populated zones receive simpler decoration, while balanced
+    // layouts keep the user's chosen complexity.
+    const float imbalancePenalty = std::clamp(
+        (analysis.zoneImbalance - 0.35f) * 0.22f, 0.f, 0.14f
+    );
+    options.complexity *= (1.f - imbalancePenalty);
+
     if (analysis.edgeCoverage > 0.72f) {
         options.complexity *= 0.92f;
     }
-
     options.complexity = std::clamp(options.complexity, 0.f, 1.f);
 }
 
