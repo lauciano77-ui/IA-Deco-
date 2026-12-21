@@ -274,15 +274,21 @@ class $modify(IADecoEditorUI, EditorUI) {
             options.layoutHeight = layoutHeight;
             const float scaleX = mapWidth / 224.f;
             const float scaleY = mapHeight / 76.f;
-            const unsigned int stride = std::max(1u, (objectCount + 1199u) / 1200u);
+            const unsigned int sampleStride = std::max(1u, (validObjectCount + 1199u) / 1200u);
             std::vector<iadeco::PreviewPoint> mappedObjects;
-            mappedObjects.reserve(std::min(objectCount, 1200u));
+            mappedObjects.reserve(std::min(validObjectCount, 1200u));
 
             if (objects && objectCount > 0 && hasUsableLayout) {
-                for (unsigned int i = 0; i < objectCount; i += stride) {
+                unsigned int validOrdinal = 0;
+                for (unsigned int i = 0; i < objectCount; ++i) {
                     auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
                     if (!object) continue;
                     const auto rect = object->getObjectRect();
+                    if (!std::isfinite(rect.origin.x) || !std::isfinite(rect.origin.y) ||
+                        !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height) ||
+                        rect.size.width <= 0.f || rect.size.height <= 0.f) continue;
+                    const bool sample = (validOrdinal++ % sampleStride) == 0;
+                    if (!sample) continue;
                     const float centerX = rect.origin.x + rect.size.width * 0.5f;
                     const float centerY = rect.origin.y + rect.size.height * 0.5f;
                     const float footprint = std::max(
@@ -495,13 +501,13 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         const unsigned int objectCount = objects->count();
         unsigned int validObjectCount = 0;
-        const unsigned int stride = std::max(1u, (objectCount + 1199u) / 1200u);
         for (unsigned int i = 0; i < objectCount; ++i) {
             auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
             if (!object) continue;
             const auto rect = object->getObjectRect();
             if (!std::isfinite(rect.origin.x) || !std::isfinite(rect.origin.y) ||
-                !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height)) continue;
+                !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height) ||
+                rect.size.width <= 0.f || rect.size.height <= 0.f) continue;
             ++validObjectCount;
             const float l = rect.origin.x;
             const float r = rect.origin.x + rect.size.width;
@@ -511,14 +517,7 @@ class $modify(IADecoEditorUI, EditorUI) {
             right = std::max(right, r);
             bottom = std::min(bottom, b);
             top = std::max(top, t);
-            if (i % stride == 0) {
-                const float cx = (l + r) * 0.5f;
-                const float cy = (b + t) * 0.5f;
-                mappedLayout.push_back({
-                    10.f + ((cx - left) / std::max(1.f, right - left)) * 204.f,
-                    6.f + ((cy - bottom) / std::max(1.f, top - bottom)) * 64.f
-                });
-            }
+            // Sampling is performed after bounds are known, using valid-object ordinals.
         }
 
         const float layoutWidth = right - left;
@@ -535,12 +534,18 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         // Re-map sampled layout centers after the final bounds are known.
         mappedLayout.clear();
-        for (unsigned int i = 0; i < objectCount; i += stride) {
+        const unsigned int sampleStride = std::max(1u, (validObjectCount + 1199u) / 1200u);
+        mappedLayout.reserve(std::min(validObjectCount, 1200u));
+        unsigned int validOrdinal = 0;
+        for (unsigned int i = 0; i < objectCount; ++i) {
             auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
             if (!object) continue;
             const auto rect = object->getObjectRect();
             if (!std::isfinite(rect.origin.x) || !std::isfinite(rect.origin.y) ||
-                !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height)) continue;
+                !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height) ||
+                rect.size.width <= 0.f || rect.size.height <= 0.f) continue;
+            const bool sample = (validOrdinal++ % sampleStride) == 0;
+            if (!sample) continue;
             const float cx = rect.origin.x + rect.size.width * 0.5f;
             const float cy = rect.origin.y + rect.size.height * 0.5f;
             const float footprint = std::max(
