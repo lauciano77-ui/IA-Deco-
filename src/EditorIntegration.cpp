@@ -620,6 +620,20 @@ class $modify(IADecoEditorUI, EditorUI) {
             if (added) {
                 ++created;
 
+                // Vary the anchor object itself, not only its surrounding accents.
+                // This gives each generated cluster a different silhouette while
+                // keeping the variation deterministic and reproducible.
+                const float anchorPhase = static_cast<float>(i) * (tidal ? 0.61f : 0.93f);
+                const float anchorWave = 0.5f + 0.5f * std::sin(anchorPhase);
+                const float anchorScale = (0.72f + options.complexity * 0.28f) *
+                    (0.88f + anchorWave * 0.24f);
+                added->setScale(anchorScale);
+                added->setRotation(
+                    (tidal ? -12.f : 45.f) +
+                    std::sin(anchorPhase * (tidal ? 0.7f : 1.1f)) *
+                    (tidal ? 18.f : 12.f)
+                );
+
                 // Build each suggestion as a small layered composition instead
                 // of leaving one isolated decorative object at every anchor.
                 // These are native GD objects, so they remain editable in the
