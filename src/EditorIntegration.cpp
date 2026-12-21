@@ -622,21 +622,35 @@ class $modify(IADecoEditorUI, EditorUI) {
 
                 // Apply a deliberate ocean palette to the actual level objects.
                 // This is real saved object color, not a preview-only tint.
+                cocos2d::ccColor3B anchorColor;
+                cocos2d::ccColor3B glowColor;
                 if (tidal) {
                     switch (i % 5) {
-                        case 0: added->setColor(ccc3(42, 225, 255)); break;
-                        case 1: added->setColor(ccc3(30, 112, 255)); break;
-                        case 2: added->setColor(ccc3(112, 88, 255)); break;
-                        case 3: added->setColor(ccc3(55, 255, 195)); break;
-                        default: added->setColor(ccc3(205, 250, 255)); break;
+                        case 0: anchorColor = ccc3(42, 225, 255); break;
+                        case 1: anchorColor = ccc3(30, 112, 255); break;
+                        case 2: anchorColor = ccc3(112, 88, 255); break;
+                        case 3: anchorColor = ccc3(55, 255, 195); break;
+                        default: anchorColor = ccc3(205, 250, 255); break;
                     }
+                    glowColor = (i % 3 == 0) ? ccc3(90, 245, 255) : ccc3(25, 145, 255);
                 } else {
                     switch (i % 4) {
-                        case 0: added->setColor(ccc3(245, 35, 58)); break;
-                        case 1: added->setColor(ccc3(120, 8, 25)); break;
-                        case 2: added->setColor(ccc3(255, 92, 70)); break;
-                        default: added->setColor(ccc3(205, 18, 38)); break;
+                        case 0: anchorColor = ccc3(245, 35, 58); break;
+                        case 1: anchorColor = ccc3(120, 8, 25); break;
+                        case 2: anchorColor = ccc3(255, 92, 70); break;
+                        default: anchorColor = ccc3(205, 18, 38); break;
                     }
+                    glowColor = (i % 2 == 0) ? ccc3(255, 70, 75) : ccc3(160, 8, 30);
+                }
+                added->setColor(anchorColor);
+                // Use Geometry Dash's native object glow, not a fake UI-only
+                // highlight. Sparse glow keeps the mobile editor responsive.
+                if (i % 3 == 0) {
+                    added->addEmptyGlow();
+                    added->setGlowColor(glowColor);
+                    added->setGlowOpacity(static_cast<unsigned char>(
+                        105.f + options.effects * 125.f
+                    ));
                 }
 
                 // Vary the anchor object itself, not only its surrounding accents.
@@ -687,6 +701,11 @@ class $modify(IADecoEditorUI, EditorUI) {
                         accentOne->setColor(tidal
                             ? (i % 2 == 0 ? ccc3(85, 245, 255) : ccc3(40, 155, 255))
                             : (i % 2 == 0 ? ccc3(255, 65, 72) : ccc3(145, 8, 28)));
+                        if (options.effects > 0.68f && i % 7 == 0) {
+                            accentOne->addEmptyGlow();
+                            accentOne->setGlowColor(tidal ? ccc3(105, 250, 255) : ccc3(255, 80, 85));
+                            accentOne->setGlowOpacity(145);
+                        }
                         ++created;
                     }
                 }
