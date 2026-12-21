@@ -105,7 +105,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         const bool hasUsableLayout = validObjectCount > 0 &&
             std::isfinite(left) && std::isfinite(right) &&
             std::isfinite(bottom) && std::isfinite(top) &&
-            (right - left) > 1.f && (top - bottom) > 1.f;
+            (right - left) >= 70.f && (top - bottom) >= 35.f;
 
         const auto style = Mod::get()->getSettingValue<std::string>("style");
         const bool tidal = style == "TIDAL WAVE-inspired";
