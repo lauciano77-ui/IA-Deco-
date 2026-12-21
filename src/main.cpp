@@ -3,6 +3,8 @@
 
 #include "DecorationEngine.hpp"
 
+#include <algorithm>
+
 using namespace geode::prelude;
 
 class $modify(IADecoMenuLayer, MenuLayer) {
@@ -17,11 +19,18 @@ class $modify(IADecoMenuLayer, MenuLayer) {
             return true;
         }
 
-        auto sprite = CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png");
+        const auto ozzyPath = (Mod::get()->getResourcesDir() / "ozzy.jpg").string();
+        auto sprite = CCSprite::create(ozzyPath.c_str());
         if (!sprite) {
-            log::warn("IA-Deco: could not load the menu button sprite.");
+            log::warn("IA-Deco: Ozzy menu portrait could not be loaded; using the fallback icon.");
+            sprite = CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png");
+        }
+        if (!sprite) {
+            log::warn("IA-Deco: neither Ozzy portrait nor fallback menu icon could be loaded.");
             return true;
         }
+        const auto portraitSize = sprite->getContentSize();
+        sprite->setScale(32.f / std::max(1.f, std::max(portraitSize.width, portraitSize.height)));
 
         auto button = CCMenuItemSpriteExtra::create(
             sprite,
