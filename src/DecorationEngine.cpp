@@ -139,8 +139,10 @@ std::vector<PreviewPoint> buildDecorationPlan(
             if (a.y == b.y) return a.x < b.x;
             return a.y < b.y;
         });
+    // Hard ceiling for Android editor responsiveness. The cap is shared by
+    // preview and generation because both consume this exact plan.
     const size_t maxSuggestions = static_cast<size_t>(
-        std::lround(100.f + density * 340.f)
+        std::lround(80.f + density * 140.f)
     );
     if (suggestions.size() > maxSuggestions) {
         suggestions.resize(maxSuggestions);
