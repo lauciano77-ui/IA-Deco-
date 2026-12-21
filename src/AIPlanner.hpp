@@ -15,6 +15,7 @@ struct LayoutAnalysis {
     float coverage = 0.f;
     float concentration = 0.f;
     float edgeCoverage = 0.f;
+    float zoneImbalance = 0.f;
     float recommendedDensity = 0.5f;
     std::string summary;
 };
@@ -22,7 +23,7 @@ struct LayoutAnalysis {
 // Offline deterministic analysis of the normalized editor layout (224 x 76).
 LayoutAnalysis analyzeLayout(const std::vector<PreviewPoint>& points);
 
-// Adjusts only the planner's effective density; the user's saved slider is unchanged.
+// Adjusts the planner's effective density and complexity; saved sliders stay unchanged.
 void applyIntelligentTuning(Options& options, const LayoutAnalysis& analysis);
 
 } // namespace iadeco
