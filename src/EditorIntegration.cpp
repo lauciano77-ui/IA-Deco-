@@ -418,8 +418,6 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         const float layoutWidth = right - left;
         const float layoutHeight = top - bottom;
-        options.layoutWidth = layoutWidth;
-        options.layoutHeight = layoutHeight;
         if (blockedRects.empty() || layoutWidth < 70.f || layoutHeight < 35.f) {
             FLAlertLayer::create(
                 "IA-Deco | GENERAR",
@@ -450,6 +448,8 @@ class $modify(IADecoEditorUI, EditorUI) {
         options.density = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f);
         options.effects = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("effects")), 0.f, 1.f);
         options.complexity = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("complexity")), 0.f, 1.f);
+        options.layoutWidth = layoutWidth;
+        options.layoutHeight = layoutHeight;
 
         // Use the same planner as the on-screen preview so the proposal and
         // generated positions are based on one shared layout-aware plan.
