@@ -624,6 +624,48 @@ class $modify(IADecoEditorUI, EditorUI) {
             auto added = editor->createObject(objectID, { x, y }, false);
             if (added) {
                 ++created;
+
+                // Build each suggestion as a small layered composition instead
+                // of leaving one isolated decorative object at every anchor.
+                // These are native GD objects, so they remain editable in the
+                // editor and are saved with the level.
+                const float detailScale = 0.42f + options.complexity * 0.18f;
+                const float offsetX = std::max(1.5f, layoutWidth / 204.f * 1.35f);
+                const float offsetY = std::max(1.5f, layoutHeight / 64.f * 1.35f);
+
+                const int accentA = tidal ? 150 : 97;
+                const int accentB = tidal ? 97 : 87;
+
+                auto accentOne = editor->createObject(
+                    accentA, { x - offsetX, y + offsetY }, false
+                );
+                if (accentOne) {
+                    accentOne->setScale(detailScale);
+                    accentOne->setRotation(tidal ? -24.f : 45.f);
+                    ++created;
+                }
+
+                auto accentTwo = editor->createObject(
+                    accentB, { x + offsetX, y - offsetY }, false
+                );
+                if (accentTwo) {
+                    accentTwo->setScale(detailScale);
+                    accentTwo->setRotation(tidal ? 24.f : -45.f);
+                    ++created;
+                }
+
+                // A third, smaller center detail is reserved for higher
+                // complexity so the setting changes the actual level output.
+                if (options.complexity >= 0.65f) {
+                    auto centerDetail = editor->createObject(
+                        tidal ? 134 : 53, { x, y }, false
+                    );
+                    if (centerDetail) {
+                        centerDetail->setScale(0.32f + options.complexity * 0.12f);
+                        centerDetail->setRotation(tidal ? 0.f : 45.f);
+                        ++created;
+                    }
+                }
             }
         }
 
@@ -638,9 +680,10 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         const std::string message =
             "Se agregaron " + std::to_string(created) +
-            " objetos de la propuesta compartida con la vista previa. "
-            "Analisis IA: " + analysis.summary + ". "
-            "Esta beta aun usa motivos basicos y no crea fondos ni efectos avanzados.";
+            " objetos decorativos en composiciones por capas. "
+            "Analisis local: " + analysis.summary + ". "
+            "La beta aun no crea fondos ni triggers de glow/flash; "
+            "la vista previa es una guia visual y no una copia exacta del resultado.";
         FLAlertLayer::create("IA-Deco | BETA GENERADA", message, "OK")->show();
         log::info("IA-Deco: generated {} preview-matched objects ({})", created, tidal ? "TIDAL WAVE" : "GRIEF");
     }
