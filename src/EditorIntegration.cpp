@@ -305,7 +305,18 @@ class $modify(IADecoEditorUI, EditorUI) {
                         std::clamp(footprint, 0.f, 14.f)
                     };
                     mappedObjects.push_back(point);
-                    drawing->drawDot({ point.x * scaleX + 4.f, point.y * scaleY + 5.f }, 1.45f, objectColor);
+
+                    // Draw the user's real layout as tiny structural outlines,
+                    // not as a cloud of dots. This keeps the preview recognizable.
+                    const float x1 = 4.f + ((rect.origin.x - left) / layoutWidth) * 204.f * scaleX;
+                    const float x2 = 4.f + ((rect.origin.x + rect.size.width - left) / layoutWidth) * 204.f * scaleX;
+                    const float y1 = 5.f + ((rect.origin.y - bottom) / layoutHeight) * 64.f * scaleY;
+                    const float y2 = 5.f + ((rect.origin.y + rect.size.height - bottom) / layoutHeight) * 64.f * scaleY;
+                    const ccColor4F layoutLine{ 0.48f, 0.58f, 0.72f, 0.82f };
+                    drawing->drawSegment({ x1, y1 }, { x2, y1 }, 0.85f, layoutLine);
+                    drawing->drawSegment({ x2, y1 }, { x2, y2 }, 0.85f, layoutLine);
+                    drawing->drawSegment({ x2, y2 }, { x1, y2 }, 0.85f, layoutLine);
+                    drawing->drawSegment({ x1, y2 }, { x1, y1 }, 0.85f, layoutLine);
                 }
             }
 
@@ -404,36 +415,7 @@ class $modify(IADecoEditorUI, EditorUI) {
             suggestedCount = static_cast<unsigned int>(suggestions.size());
         }
 
-        auto stats = CCLabelBMFont::create(
-            (exceedsObjectLimit
-                ? "LIMIT: MAX 15,000 LAYOUT OBJECTS"
-                : "LAYOUT: " + std::to_string(objectCount) +
-                  " OBJECTS   |   " + std::to_string(suggestedCount) + " SUGGESTIONS").c_str(),
-            "goldFont.fnt"
-        );
-        if (stats) {
-            stats->setAnchorPoint({ 0.f, 0.5f });
-            stats->setPosition({ 15.f, 78.f });
-            stats->setScale(0.32f);
-            stats->setColor(ccc3(175, 195, 220));
-            panel->addChild(stats, 5);
-        }
-
-        auto assistantMenu = CCMenu::create();
-        assistantMenu->setPosition({ 0.f, 0.f });
-        auto assistantLabel = CCLabelBMFont::create(
-            assistantEnabled ? "OZZY IA: ON" : "OZZY IA: OFF", "goldFont.fnt"
-        );
-        if (assistantLabel) {
-            assistantLabel->setScale(0.34f);
-            assistantLabel->setColor(assistantEnabled ? ccc3(90, 225, 175) : ccc3(155, 165, 185));
-            auto assistantButton = CCMenuItemLabel::create(
-                assistantLabel, this, menu_selector(IADecoEditorUI::onIADecoToggleAssistant)
-            );
-            assistantButton->setPosition({ panelWidth * 0.5f, 59.f });
-            assistantMenu->addChild(assistantButton);
-        }
-        panel->addChild(assistantMenu, 10);
+        // Flujo simple: elegir estilo, revisar el layout y pulsar GENERAR.
 
         auto generateMenu = CCMenu::create();
         generateMenu->setPosition({ 0.f, 0.f });
@@ -449,7 +431,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         }
         panel->addChild(generateMenu, 10);
 
-        auto footer = CCLabelBMFont::create("OZZY IA  |  PREVIEW ONLY - LEVEL NOT MODIFIED", "goldFont.fnt");
+        auto footer = CCLabelBMFont::create("VISTA PREVIA  |  TU NIVEL NO SE MODIFICA", "goldFont.fnt");
         if (footer) {
             footer->setAnchorPoint({ 0.5f, 0.5f });
             footer->setPosition({ panelWidth * 0.5f, 14.f });
