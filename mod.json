@@ -6,7 +6,7 @@
   },
   "id": "luciiigd.ia-deco",
   "name": "IA-Deco",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "developer": "luciiigd",
   "description": "Experimental assisted decoration toolkit for Geometry Dash 2.2091, featuring the Ozzy editor shortcut.",
   "settings": {
@@ -23,6 +23,12 @@
         "GRIEF-inspired",
         "TIDAL WAVE-inspired"
       ]
+    },
+    "intelligent-assistant": {
+      "type": "bool",
+      "name": "Intelligent layout assistant",
+      "description": "Analyze occupied and empty layout zones and tune the decoration plan offline.",
+      "default": true
     },
     "density": {
       "type": "float",
