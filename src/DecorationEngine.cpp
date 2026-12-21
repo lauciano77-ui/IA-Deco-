@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <sstream>
+#include <limits>
 
 namespace iadeco {
 
@@ -86,12 +87,32 @@ std::vector<PreviewPoint> buildDecorationPlan(
                                static_cast<float>(row) * 0.54f) * stepY * 0.16f;
 
                 const float stagger = pass == 1 ? stepX * 0.46f : 0.f;
-                const PreviewPoint candidate{
+                PreviewPoint candidate{
                     std::clamp(10.f + static_cast<float>(column) * stepX +
                                stagger + jitterX, 8.f, 216.f),
                     std::clamp(8.f + static_cast<float>(row) * stepY +
                                jitterY + wave, 8.f, 68.f)
                 };
+
+                // Pull each candidate slightly toward its nearest real layout
+                // object. This makes the plan follow diagonal, stepped and
+                // irregular structures instead of decorating their bounding box.
+                float nearestDistanceSquared = std::numeric_limits<float>::max();
+                const PreviewPoint* nearestPoint = nullptr;
+                for (const auto& point : occupied) {
+                    const float dx = point.x - candidate.x;
+                    const float dy = point.y - candidate.y;
+                    const float distanceSquared = dx * dx + dy * dy;
+                    if (distanceSquared < nearestDistanceSquared) {
+                        nearestDistanceSquared = distanceSquared;
+                        nearestPoint = &point;
+                    }
+                }
+                if (nearestPoint) {
+                    const float pull = tidal ? 0.18f : 0.24f;
+                    candidate.x += (nearestPoint->x - candidate.x) * pull;
+                    candidate.y += (nearestPoint->y - candidate.y) * pull;
+                }
 
                 bool blocked = false;
                 bool anchoredToLayout = false;
