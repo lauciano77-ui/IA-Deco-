@@ -89,17 +89,26 @@ std::vector<PreviewPoint> buildDecorationPlan(
                 };
 
                 bool blocked = false;
+                bool anchoredToLayout = false;
                 for (const auto& point : occupied) {
                     const float dx = point.x - candidate.x;
                     const float dy = point.y - candidate.y;
-                    const float footprint = objectClearance +
-                        std::clamp(point.radius, 0.f, 14.f);
-                    if (dx * dx + dy * dy < footprint * footprint) {
+                    const float distanceSquared = dx * dx + dy * dy;
+                    const float radius = std::clamp(point.radius, 0.f, 14.f);
+                    const float footprint = objectClearance + radius;
+                    // Keep every decoration tied to an existing layout object.
+                    // This avoids filling large empty areas inside the layout's
+                    // rectangular bounds on irregular or diagonal structures.
+                    const float anchorRange = 18.f + radius;
+                    if (distanceSquared <= anchorRange * anchorRange) {
+                        anchoredToLayout = true;
+                    }
+                    if (distanceSquared < footprint * footprint) {
                         blocked = true;
                         break;
                     }
                 }
-                if (blocked) continue;
+                if (blocked || !anchoredToLayout) continue;
 
                 for (const auto& point : suggestions) {
                     const float dx = point.x - candidate.x;
