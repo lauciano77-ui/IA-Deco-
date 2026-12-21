@@ -106,20 +106,44 @@ std::vector<PreviewPoint> buildDecorationPlan(
                 // object. This makes the plan follow diagonal, stepped and
                 // irregular structures instead of decorating their bounding box.
                 float nearestDistanceSquared = std::numeric_limits<float>::max();
+                float secondDistanceSquared = std::numeric_limits<float>::max();
                 const PreviewPoint* nearestPoint = nullptr;
+                const PreviewPoint* secondPoint = nullptr;
                 for (const auto& point : occupied) {
                     const float dx = point.x - candidate.x;
                     const float dy = point.y - candidate.y;
                     const float distanceSquared = dx * dx + dy * dy;
                     if (distanceSquared < nearestDistanceSquared) {
+                        secondDistanceSquared = nearestDistanceSquared;
+                        secondPoint = nearestPoint;
                         nearestDistanceSquared = distanceSquared;
                         nearestPoint = &point;
+                    } else if (distanceSquared < secondDistanceSquared) {
+                        secondDistanceSquared = distanceSquared;
+                        secondPoint = &point;
                     }
                 }
                 if (nearestPoint) {
                     const float pull = tidal ? 0.18f : 0.24f;
                     candidate.x += (nearestPoint->x - candidate.x) * pull;
                     candidate.y += (nearestPoint->y - candidate.y) * pull;
+
+                    // When two nearby layout points form a clear local direction,
+                    // gently align the motif across that direction. This helps
+                    // decoration follow slopes and curves instead of a rigid grid.
+                    if (secondPoint && secondDistanceSquared < 32.f * 32.f) {
+                        const float tangentX = secondPoint->x - nearestPoint->x;
+                        const float tangentY = secondPoint->y - nearestPoint->y;
+                        const float tangentLength = std::sqrt(
+                            tangentX * tangentX + tangentY * tangentY
+                        );
+                        if (tangentLength > 0.001f) {
+                            const float side = std::sin(seed * (tidal ? 0.19f : 0.27f));
+                            const float bend = (tidal ? 1.35f : 0.95f) * side;
+                            candidate.x += (-tangentY / tangentLength) * bend;
+                            candidate.y += ( tangentX / tangentLength) * bend;
+                        }
+                    }
                 }
 
                 bool blocked = false;
