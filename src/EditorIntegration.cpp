@@ -579,6 +579,10 @@ class $modify(IADecoEditorUI, EditorUI) {
         // Secondary pieces must also respect the original layout. The main
         // anchor is already filtered by buildDecorationPlan, but its layered
         // accents used to be placed blindly and could land inside nearby blocks.
+        // Track generated positions as well as original blocks. This prevents
+        // accents from stacking on top of earlier clusters in dense layouts.
+        std::vector<iadeco::PreviewPoint> generatedFootprints;
+        generatedFootprints.reserve(plan.size() * 4u);
         const auto canPlaceDetail = [&](float normalizedX, float normalizedY) {
             for (const auto& occupied : mappedLayout) {
                 const float dx = occupied.x - normalizedX;
@@ -588,7 +592,17 @@ class $modify(IADecoEditorUI, EditorUI) {
                     return false;
                 }
             }
+            for (const auto& placed : generatedFootprints) {
+                const float dx = placed.x - normalizedX;
+                const float dy = placed.y - normalizedY;
+                if (dx * dx + dy * dy < 2.35f * 2.35f) {
+                    return false;
+                }
+            }
             return true;
+        };
+        const auto registerGenerated = [&](float normalizedX, float normalizedY) {
+            generatedFootprints.push_back({ normalizedX, normalizedY, 1.15f });
         };
         // buildDecorationPlan already applies spacing and caps the plan at
         // 220 anchors. Secondary details are independently collision-checked.
@@ -619,6 +633,7 @@ class $modify(IADecoEditorUI, EditorUI) {
             auto added = editor->createObject(objectID, { x, y }, false);
             if (added) {
                 ++created;
+                registerGenerated(plan[i].x, plan[i].y);
 
                 // Apply a deliberate ocean palette to the actual level objects.
                 // This is real saved object color, not a preview-only tint.
@@ -706,6 +721,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                             accentOne->setGlowColor(tidal ? ccc3(105, 250, 255) : ccc3(255, 80, 85));
                             accentOne->setGlowOpacity(145);
                         }
+                        registerGenerated(accentOneX, accentOneY);
                         ++created;
                     }
                 }
@@ -722,6 +738,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                         accentTwo->setObjectColor(tidal
                             ? (i % 3 == 0 ? ccc3(185, 255, 255) : ccc3(30, 205, 235))
                             : (i % 3 == 0 ? ccc3(255, 125, 95) : ccc3(190, 12, 35)));
+                        registerGenerated(accentTwoX, accentTwoY);
                         ++created;
                     }
                 }
@@ -751,6 +768,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                                 );
                                 centerDetail->setGlowOpacity(120);
                             }
+                            registerGenerated(detailX, detailY);
                             ++created;
                         }
                     }
