@@ -70,14 +70,15 @@ std::vector<PreviewPoint> buildDecorationPlan(
                 const float seed = static_cast<float>(
                     row * 97 + column * 31 + pass * 53
                 );
-                const float jitterX = std::sin(seed * 1.37f) * stepX * 0.16f;
-                const float jitterY = std::cos(seed * 0.91f) * stepY * 0.18f;
+                // Controlled offsets create deliberate motifs, not random scatter.
+                const float jitterX = std::sin(seed * 1.37f) * stepX * 0.035f;
+                const float jitterY = std::cos(seed * 0.91f) * stepY * 0.045f;
                 const float wave = tidal
-                    ? std::sin(static_cast<float>(column) * 0.47f +
-                               static_cast<float>(row) * 0.83f +
-                               static_cast<float>(pass) * 1.2f) * stepY * 0.22f
-                    : std::sin(static_cast<float>(column) * 1.71f +
-                               static_cast<float>(row) * 0.63f) * stepY * 0.10f;
+                    ? std::sin(static_cast<float>(column) * 0.42f +
+                               static_cast<float>(row) * 0.72f +
+                               static_cast<float>(pass) * 0.85f) * stepY * 0.30f
+                    : std::sin(static_cast<float>(column) * 0.82f +
+                               static_cast<float>(row) * 0.54f) * stepY * 0.16f;
 
                 const float stagger = pass == 1 ? stepX * 0.46f : 0.f;
                 const PreviewPoint candidate{
@@ -91,8 +92,9 @@ std::vector<PreviewPoint> buildDecorationPlan(
                 for (const auto& point : occupied) {
                     const float dx = point.x - candidate.x;
                     const float dy = point.y - candidate.y;
-                    if (dx * dx + dy * dy <
-                        objectClearance * objectClearance) {
+                    const float footprint = objectClearance +
+                        std::clamp(point.radius, 0.f, 14.f);
+                    if (dx * dx + dy * dy < footprint * footprint) {
                         blocked = true;
                         break;
                     }
