@@ -304,8 +304,18 @@ class $modify(IADecoEditorUI, EditorUI) {
             }
             const auto marks = iadeco::buildPreviewMarks(suggestions, options);
             const float accentWidth = 0.65f + options.effects * 1.0f;
+            size_t markIndex = 0;
             for (const auto& mark : marks) {
                 const CCPoint point{ mark.position.x * scaleX + 4.f, mark.position.y * scaleY + 5.f };
+                const ccColor4F coreColor = tidal
+                    ? (markIndex % 4 == 0 ? ccColor4F{0.15f, 0.92f, 1.00f, 1.00f}
+                      : markIndex % 4 == 1 ? ccColor4F{0.12f, 0.48f, 1.00f, 1.00f}
+                      : markIndex % 4 == 2 ? ccColor4F{0.52f, 0.32f, 1.00f, 1.00f}
+                      : ccColor4F{0.20f, 1.00f, 0.68f, 1.00f})
+                    : (markIndex % 4 == 0 ? ccColor4F{0.96f, 0.035f, 0.065f, 1.00f}
+                      : markIndex % 4 == 1 ? ccColor4F{0.60f, 0.008f, 0.025f, 1.00f}
+                      : markIndex % 4 == 2 ? ccColor4F{1.00f, 0.12f, 0.08f, 1.00f}
+                      : ccColor4F{0.30f, 0.004f, 0.018f, 1.00f});
                 // Layered translucent strokes simulate a glow halo in preview.
                 const float halo = mark.size * (1.8f + options.effects * 1.4f);
                 drawing->drawDot(point, halo, glowColor);
@@ -323,7 +333,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                         previous = next;
                     }
                     drawing->drawDot(point, 0.8f + options.effects, flashColor);
-                    drawing->drawDot(point, 0.45f + options.effects * 0.45f, objectColor);
+                    drawing->drawDot(point, 0.45f + options.effects * 0.45f, coreColor);
                 } else {
                     // GRIEF-inspired sharp diamond / cross motifs.
                     const float r = mark.size;
@@ -353,9 +363,23 @@ class $modify(IADecoEditorUI, EditorUI) {
                         accentWidth, suggestionColor
                     );
                     if (options.complexity > 0.45f) {
-                        drawing->drawDot(point, 0.75f + options.effects, objectColor);
+                        drawing->drawDot(point, 0.75f + options.effects, coreColor);
                     }
                 }
+
+                // Static flash/spark accents: spaced rhythmically, not at every point.
+                if (options.effects > 0.35f && markIndex % 5 == 0) {
+                    const float flash = mark.size * (1.4f + options.effects);
+                    drawing->drawSegment(
+                        {point.x - flash, point.y}, {point.x + flash, point.y},
+                        0.55f + options.effects * 0.45f, flashColor
+                    );
+                    drawing->drawSegment(
+                        {point.x, point.y - flash}, {point.x, point.y + flash},
+                        0.55f + options.effects * 0.45f, flashColor
+                    );
+                }
+                ++markIndex;
             }
             suggestedCount = static_cast<unsigned int>(suggestions.size());
         }
@@ -505,6 +529,8 @@ class $modify(IADecoEditorUI, EditorUI) {
             auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
             if (!object) continue;
             const auto rect = object->getObjectRect();
+            if (!std::isfinite(rect.origin.x) || !std::isfinite(rect.origin.y) ||
+                !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height)) continue;
             const float cx = rect.origin.x + rect.size.width * 0.5f;
             const float cy = rect.origin.y + rect.size.height * 0.5f;
             const float footprint = std::max(
