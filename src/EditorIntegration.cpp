@@ -642,7 +642,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                     }
                     glowColor = (i % 2 == 0) ? ccc3(255, 70, 75) : ccc3(160, 8, 30);
                 }
-                added->setColor(anchorColor);
+                added->setObjectColor(anchorColor);
                 // Use Geometry Dash's native object glow, not a fake UI-only
                 // highlight. Sparse glow keeps the mobile editor responsive.
                 if (i % 3 == 0) {
@@ -698,7 +698,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                     if (accentOne) {
                         accentOne->setScale(detailScale);
                         accentOne->setRotation((tidal ? -24.f : 45.f) + angleVariation);
-                        accentOne->setColor(tidal
+                        accentOne->setObjectColor(tidal
                             ? (i % 2 == 0 ? ccc3(85, 245, 255) : ccc3(40, 155, 255))
                             : (i % 2 == 0 ? ccc3(255, 65, 72) : ccc3(145, 8, 28)));
                         if (options.effects > 0.68f && i % 7 == 0) {
@@ -719,7 +719,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                     if (accentTwo) {
                         accentTwo->setScale(detailScale);
                         accentTwo->setRotation((tidal ? 24.f : -45.f) - angleVariation);
-                        accentTwo->setColor(tidal
+                        accentTwo->setObjectColor(tidal
                             ? (i % 3 == 0 ? ccc3(185, 255, 255) : ccc3(30, 205, 235))
                             : (i % 3 == 0 ? ccc3(255, 125, 95) : ccc3(190, 12, 35)));
                         ++created;
