@@ -130,6 +130,19 @@ class $modify(IADecoEditorUI, EditorUI) {
             ? ccColor4F{ 0.72f, 1.00f, 1.00f, 0.85f }
             : ccColor4F{ 1.00f, 0.28f, 0.22f, 0.88f };
 
+        // Ozzy is the visible face of the local IA assistant, not only the editor shortcut.
+        const auto ozzyAvatarPath = (Mod::get()->getResourcesDir() / "ozzy.jpg").string();
+        auto ozzyAvatar = CCSprite::create(ozzyAvatarPath.c_str());
+        if (ozzyAvatar) {
+            const auto avatarSize = ozzyAvatar->getContentSize();
+            const float avatarScale = 30.f / std::max(1.f, std::max(avatarSize.width, avatarSize.height));
+            ozzyAvatar->setScale(avatarScale);
+            ozzyAvatar->setPosition({ panelWidth - 27.f, panelHeight - 22.f });
+            panel->addChild(ozzyAvatar, 8);
+        } else {
+            log::warn("IA-Deco: Ozzy assistant avatar could not be loaded.");
+        }
+
         // Header and section labels.
         auto title = CCLabelBMFont::create("IA-DECO", "bigFont.fnt");
         if (title) {
@@ -397,7 +410,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         auto assistantMenu = CCMenu::create();
         assistantMenu->setPosition({ 0.f, 0.f });
         auto assistantLabel = CCLabelBMFont::create(
-            assistantEnabled ? "IA INTELIGENTE: ON" : "IA INTELIGENTE: OFF", "goldFont.fnt"
+            assistantEnabled ? "OZZY IA: ON" : "OZZY IA: OFF", "goldFont.fnt"
         );
         if (assistantLabel) {
             assistantLabel->setScale(0.34f);
@@ -424,7 +437,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         }
         panel->addChild(generateMenu, 10);
 
-        auto footer = CCLabelBMFont::create("PREVIEW MODE  |  LEVEL NOT MODIFIED", "goldFont.fnt");
+        auto footer = CCLabelBMFont::create("OZZY IA  |  PREVIEW ONLY - LEVEL NOT MODIFIED", "goldFont.fnt");
         if (footer) {
             footer->setAnchorPoint({ 0.5f, 0.5f });
             footer->setPosition({ panelWidth * 0.5f, 14.f });
