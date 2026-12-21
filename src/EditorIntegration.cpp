@@ -620,6 +620,25 @@ class $modify(IADecoEditorUI, EditorUI) {
             if (added) {
                 ++created;
 
+                // Apply a deliberate ocean palette to the actual level objects.
+                // This is real saved object color, not a preview-only tint.
+                if (tidal) {
+                    switch (i % 5) {
+                        case 0: added->setColor(ccc3(42, 225, 255)); break;
+                        case 1: added->setColor(ccc3(30, 112, 255)); break;
+                        case 2: added->setColor(ccc3(112, 88, 255)); break;
+                        case 3: added->setColor(ccc3(55, 255, 195)); break;
+                        default: added->setColor(ccc3(205, 250, 255)); break;
+                    }
+                } else {
+                    switch (i % 4) {
+                        case 0: added->setColor(ccc3(245, 35, 58)); break;
+                        case 1: added->setColor(ccc3(120, 8, 25)); break;
+                        case 2: added->setColor(ccc3(255, 92, 70)); break;
+                        default: added->setColor(ccc3(205, 18, 38)); break;
+                    }
+                }
+
                 // Vary the anchor object itself, not only its surrounding accents.
                 // This gives each generated cluster a different silhouette while
                 // keeping the variation deterministic and reproducible.
@@ -665,6 +684,9 @@ class $modify(IADecoEditorUI, EditorUI) {
                     if (accentOne) {
                         accentOne->setScale(detailScale);
                         accentOne->setRotation((tidal ? -24.f : 45.f) + angleVariation);
+                        accentOne->setColor(tidal
+                            ? (i % 2 == 0 ? ccc3(85, 245, 255) : ccc3(40, 155, 255))
+                            : (i % 2 == 0 ? ccc3(255, 65, 72) : ccc3(145, 8, 28)));
                         ++created;
                     }
                 }
@@ -678,6 +700,9 @@ class $modify(IADecoEditorUI, EditorUI) {
                     if (accentTwo) {
                         accentTwo->setScale(detailScale);
                         accentTwo->setRotation((tidal ? 24.f : -45.f) - angleVariation);
+                        accentTwo->setColor(tidal
+                            ? (i % 3 == 0 ? ccc3(185, 255, 255) : ccc3(30, 205, 235))
+                            : (i % 3 == 0 ? ccc3(255, 125, 95) : ccc3(190, 12, 35)));
                         ++created;
                     }
                 }
@@ -713,10 +738,10 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         const std::string message =
             "Se agregaron " + std::to_string(created) +
-            " objetos decorativos en composiciones por capas. "
+            " objetos decorativos en capas con paleta de color aplicada. "
             "Analisis local: " + analysis.summary + ". "
-            "La beta aun no crea fondos ni triggers de glow/flash; "
-            "la vista previa es una guia visual y no una copia exacta del resultado.";
+            "La beta todavia no genera pulsos animados ni triggers de flash/glow; "
+            "la iluminacion dinamica real requiere una pasada especifica de triggers.";
         FLAlertLayer::create("IA-Deco | BETA GENERADA", message, "OK")->show();
         log::info("IA-Deco: generated {} preview-matched objects ({})", created, tidal ? "TIDAL WAVE" : "GRIEF");
     }
