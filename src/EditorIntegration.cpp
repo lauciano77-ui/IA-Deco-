@@ -66,6 +66,9 @@ class $modify(IADecoEditorUI, EditorUI) {
         auto editor = LevelEditorLayer::get();
         auto objects = editor ? editor->getAllObjects() : nullptr;
         const unsigned int objectCount = objects ? objects->count() : 0;
+        constexpr unsigned int kMaxLayoutObjects = 15000;
+        const bool exceedsObjectLimit = objectCount > kMaxLayoutObjects;
+        const unsigned int processedObjectCount = std::min(objectCount, kMaxLayoutObjects);
 
         float left = std::numeric_limits<float>::max();
         float right = std::numeric_limits<float>::lowest();
@@ -74,7 +77,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         unsigned int validObjectCount = 0;
 
         if (objects) {
-            for (unsigned int i = 0; i < objectCount; ++i) {
+            for (unsigned int i = 0; i < processedObjectCount; ++i) {
                 auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
                 if (!object) continue;
                 const auto rect = object->getObjectRect();
@@ -102,7 +105,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         panel->setAnchorPoint({ 0.f, 0.f });
         panel->setPosition({ 12.f, (winSize.height - panelHeight) * 0.5f });
 
-        const bool hasUsableLayout = validObjectCount > 0 &&
+        const bool hasUsableLayout = !exceedsObjectLimit && validObjectCount > 0 &&
             std::isfinite(left) && std::isfinite(right) &&
             std::isfinite(bottom) && std::isfinite(top) &&
             (right - left) >= 70.f && (top - bottom) >= 35.f;
@@ -281,7 +284,7 @@ class $modify(IADecoEditorUI, EditorUI) {
 
             if (objects && objectCount > 0 && hasUsableLayout) {
                 unsigned int validOrdinal = 0;
-                for (unsigned int i = 0; i < objectCount; ++i) {
+                for (unsigned int i = 0; i < processedObjectCount; ++i) {
                     auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
                     if (!object) continue;
                     const auto rect = object->getObjectRect();
@@ -402,8 +405,10 @@ class $modify(IADecoEditorUI, EditorUI) {
         }
 
         auto stats = CCLabelBMFont::create(
-            ("LAYOUT: " + std::to_string(objectCount) +
-             " OBJECTS   |   " + std::to_string(suggestedCount) + " SUGGESTIONS").c_str(),
+            (exceedsObjectLimit
+                ? "LIMIT: MAX 15,000 LAYOUT OBJECTS"
+                : "LAYOUT: " + std::to_string(objectCount) +
+                  " OBJECTS   |   " + std::to_string(suggestedCount) + " SUGGESTIONS").c_str(),
             "goldFont.fnt"
         );
         if (stats) {
@@ -500,7 +505,16 @@ class $modify(IADecoEditorUI, EditorUI) {
         float bottom = std::numeric_limits<float>::max();
         float top = std::numeric_limits<float>::lowest();
 
+        constexpr unsigned int kMaxLayoutObjects = 15000;
         const unsigned int objectCount = objects->count();
+        if (objectCount > kMaxLayoutObjects) {
+            FLAlertLayer::create(
+                "IA-Deco | LIMIT",
+                "Este layout supera el limite de 15.000 objetos. Reduce la cantidad de objetos del layout y vuelve a generar.",
+                "OK"
+            )->show();
+            return;
+        }
         unsigned int validObjectCount = 0;
         for (unsigned int i = 0; i < objectCount; ++i) {
             auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
