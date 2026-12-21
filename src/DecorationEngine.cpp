@@ -77,8 +77,16 @@ std::vector<PreviewPoint> buildDecorationPlan(
                     row * 97 + column * 31 + pass * 53
                 );
                 // Controlled offsets create deliberate motifs, not random scatter.
-                const float jitterX = std::sin(seed * 1.37f) * stepX * 0.035f;
-                const float jitterY = std::cos(seed * 0.91f) * stepY * 0.045f;
+                // Stronger, multi-frequency offsets soften the underlying
+                // candidate lattice while remaining deterministic on-device.
+                const float jitterX = (
+                    std::sin(seed * 1.37f) * 0.72f +
+                    std::sin(seed * 0.37f) * 0.28f
+                ) * stepX * (tidal ? 0.105f : 0.125f);
+                const float jitterY = (
+                    std::cos(seed * 0.91f) * 0.68f +
+                    std::sin(seed * 0.53f) * 0.32f
+                ) * stepY * (tidal ? 0.12f : 0.10f);
                 const float wave = tidal
                     ? std::sin(static_cast<float>(column) * 0.42f +
                                static_cast<float>(row) * 0.72f +
