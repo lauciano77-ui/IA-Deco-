@@ -20,7 +20,11 @@ LayoutAnalysis analyzeLayout(const std::vector<PreviewPoint>& points) {
         const int row = std::clamp(static_cast<int>(point.y / 76.f * 3.f), 0, 2);
         ++zoneCounts[static_cast<size_t>(row * 8 + column)];
 
-        if (row == 0 || row == 2 || column == 0 || column == 7) {
+        // Count only points close to the actual outer boundary. The first
+        // version treated whole top/bottom grid bands as edges, which could
+        // overestimate edge crowding on tall layouts.
+        if (point.x <= 18.f || point.x >= 206.f ||
+            point.y <= 12.f || point.y >= 64.f) {
             ++edgeObjects;
         }
     }
