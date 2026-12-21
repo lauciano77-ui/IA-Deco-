@@ -739,6 +739,18 @@ class $modify(IADecoEditorUI, EditorUI) {
                         if (centerDetail) {
                             centerDetail->setScale(0.32f + options.complexity * 0.12f);
                             centerDetail->setRotation((tidal ? 0.f : 45.f) + angleVariation * 0.5f);
+                            // Finish the center layer with the same controlled
+                            // palette; otherwise the small detail stays default white.
+                            centerDetail->setObjectColor(
+                                tidal ? ccc3(220, 255, 255) : ccc3(255, 105, 90)
+                            );
+                            if (options.effects > 0.82f && i % 9 == 0) {
+                                centerDetail->addEmptyGlow();
+                                centerDetail->setGlowColor(
+                                    tidal ? ccc3(120, 245, 255) : ccc3(255, 75, 80)
+                                );
+                                centerDetail->setGlowOpacity(120);
+                            }
                             ++created;
                         }
                     }
