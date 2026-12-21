@@ -128,18 +128,35 @@ std::vector<PreviewPoint> buildDecorationPlan(
                     candidate.x += (nearestPoint->x - candidate.x) * pull;
                     candidate.y += (nearestPoint->y - candidate.y) * pull;
 
-                    // When two nearby layout points form a clear local direction,
-                    // gently align the motif across that direction. This helps
-                    // decoration follow slopes and curves instead of a rigid grid.
+                    // Build a local contour from nearby layout points. Projecting
+                    // candidates onto this segment creates connected visual flow
+                    // along slopes and curves instead of isolated grid placements.
                     if (secondPoint && secondDistanceSquared < 32.f * 32.f) {
                         const float tangentX = secondPoint->x - nearestPoint->x;
                         const float tangentY = secondPoint->y - nearestPoint->y;
-                        const float tangentLength = std::sqrt(
-                            tangentX * tangentX + tangentY * tangentY
-                        );
-                        if (tangentLength > 0.001f) {
-                            const float side = std::sin(seed * (tidal ? 0.19f : 0.27f));
-                            const float bend = (tidal ? 1.35f : 0.95f) * side;
+                        const float tangentLengthSquared =
+                            tangentX * tangentX + tangentY * tangentY;
+                        if (tangentLengthSquared > 0.001f) {
+                            const float tangentLength = std::sqrt(tangentLengthSquared);
+                            const float projection = std::clamp(
+                                ((candidate.x - nearestPoint->x) * tangentX +
+                                 (candidate.y - nearestPoint->y) * tangentY) /
+                                    tangentLengthSquared,
+                                0.f, 1.f
+                            );
+                            const float contourX = nearestPoint->x + tangentX * projection;
+                            const float contourY = nearestPoint->y + tangentY * projection;
+                            const float contourBlend = tidal ? 0.38f : 0.24f;
+                            candidate.x += (contourX - candidate.x) * contourBlend;
+                            candidate.y += (contourY - candidate.y) * contourBlend;
+
+                            // A restrained normal offset gives the contour depth:
+                            // Tidal uses a smooth wave; Grief uses sharper alternation.
+                            const float side = std::sin(
+                                seed * (tidal ? 0.16f : 0.31f) +
+                                projection * (tidal ? 5.2f : 3.4f)
+                            );
+                            const float bend = (tidal ? 3.0f : 2.1f) * side;
                             candidate.x += (-tangentY / tangentLength) * bend;
                             candidate.y += ( tangentX / tangentLength) * bend;
                         }
