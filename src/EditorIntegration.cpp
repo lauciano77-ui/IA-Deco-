@@ -441,9 +441,12 @@ class $modify(IADecoEditorUI, EditorUI) {
 
             const auto analysis = iadeco::analyzeLayout(mappedObjects);
             if (assistantEnabled) iadeco::applyIntelligentTuning(options, analysis);
-            const auto suggestions = hasUsableLayout
+            const auto draftSuggestions = hasUsableLayout
                 ? iadeco::buildDecorationPlan(mappedObjects, options)
                 : std::vector<iadeco::PreviewPoint>{};
+            const auto suggestions = iadeco::reviewDecorationPlan(
+                mappedObjects, draftSuggestions, options
+            );
 
             if (!hasUsableLayout) {
                 auto emptyLabel = CCLabelBMFont::create(
@@ -939,24 +942,11 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         // Use the same planner as the on-screen preview so the proposal and
         // generated positions are based on one shared layout-aware plan.
+        // Stage 2: draft. Stage 3/4: validate collisions, attachment and
+        // spacing against every valid layout object before creating anything.
         const auto proposedPlan = iadeco::buildDecorationPlan(mappedLayout, options);
-        // Reject anchor points that collide with any original object, including
-        // objects omitted from the planner's performance-oriented sample.
-        std::vector<iadeco::PreviewPoint> plan;
-        plan.reserve(proposedPlan.size());
-        for (const auto& candidate : proposedPlan) {
-            bool clear = true;
-            for (const auto& occupied : allOccupiedLayout) {
-                const float dx = candidate.x - occupied.x;
-                const float dy = candidate.y - occupied.y;
-                const float safeRadius = std::clamp(occupied.radius, 0.f, 14.f) + 1.65f;
-                if (dx * dx + dy * dy < safeRadius * safeRadius) {
-                    clear = false;
-                    break;
-                }
-            }
-            if (clear) plan.push_back(candidate);
-        }
+        std::vector<iadeco::PreviewPoint> plan =
+            iadeco::reviewDecorationPlan(allOccupiedLayout, proposedPlan, options);
 
         // Reserve capacity for every possible object in a cluster, a bridge,
         // and a Pulse trigger. Six details per anchor is the current maximum;

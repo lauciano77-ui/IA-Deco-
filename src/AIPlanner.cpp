@@ -145,6 +145,57 @@ LayoutAnalysis analyzeLayout(const std::vector<PreviewPoint>& points) {
     return result;
 }
 
+
+std::vector<PreviewPoint> reviewDecorationPlan(
+    const std::vector<PreviewPoint>& occupied,
+    const std::vector<PreviewPoint>& proposed,
+    const Options& options
+) {
+    const bool tidal = options.style == Style::TidalWaveInspired;
+    const float minSpacing = tidal ? 3.0f : 4.8f;
+    const float anchorReach = tidal ? 20.f : 17.f;
+    const float worldWidth = std::max(1.f, options.layoutWidth);
+    const float worldHeight = std::max(1.f, options.layoutHeight);
+    std::vector<PreviewPoint> accepted;
+    accepted.reserve(proposed.size());
+
+    for (const auto& candidate : proposed) {
+        if (!std::isfinite(candidate.x) || !std::isfinite(candidate.y)) continue;
+        bool attached = false;
+        bool blocked = false;
+        // Review 1: reject collisions with original geometry; require proximity
+        // to at least one real layout object so no decoration floats in empty space.
+        for (const auto& source : occupied) {
+            const float dx = candidate.x - source.x;
+            const float dy = candidate.y - source.y;
+            const float d2 = dx * dx + dy * dy;
+            const float radius = std::clamp(source.radius, 0.f, 14.f);
+            if (d2 < (radius + 1.65f) * (radius + 1.65f)) {
+                blocked = true;
+                break;
+            }
+            if (d2 <= (radius + anchorReach) * (radius + anchorReach)) attached = true;
+        }
+        if (blocked || !attached) continue;
+
+        // Review 2: suppress near-duplicate anchors in both normalized and
+        // world-space units, preserving the planner's deterministic order.
+        for (const auto& prior : accepted) {
+            const float dx = candidate.x - prior.x;
+            const float dy = candidate.y - prior.y;
+            const float wx = dx * worldWidth / 204.f;
+            const float wy = dy * worldHeight / 64.f;
+            if (dx * dx + dy * dy < minSpacing * minSpacing ||
+                wx * wx + wy * wy < minSpacing * minSpacing) {
+                blocked = true;
+                break;
+            }
+        }
+        if (!blocked) accepted.push_back(candidate);
+    }
+    return accepted;
+}
+
 void applyIntelligentTuning(Options& options, const LayoutAnalysis& analysis) {
     const float userDensity = std::clamp(options.density, 0.f, 1.f);
     const float userComplexity = std::clamp(options.complexity, 0.f, 1.f);

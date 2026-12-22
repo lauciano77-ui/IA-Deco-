@@ -28,4 +28,11 @@ LayoutAnalysis analyzeLayout(const std::vector<PreviewPoint>& points);
 // Adjusts the planner's effective density and complexity; saved sliders stay unchanged.
 void applyIntelligentTuning(Options& options, const LayoutAnalysis& analysis);
 
+// Validate proposed anchors against layout geometry and refine spacing.
+std::vector<PreviewPoint> reviewDecorationPlan(
+    const std::vector<PreviewPoint>& occupied,
+    const std::vector<PreviewPoint>& proposed,
+    const Options& options
+);
+
 } // namespace iadeco
