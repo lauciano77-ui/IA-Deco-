@@ -618,6 +618,15 @@ class $modify(IADecoEditorUI, EditorUI) {
             if (clear) plan.push_back(candidate);
         }
         int created = 0;
+        int pulseTriggersCreated = 0;
+        // All generated decoration shares a fresh group so native Pulse
+        // triggers can flash the complete visual layer as the player advances.
+        const int decorationGroupID = editor->getNextFreeGroupID({});
+        const auto addToDecorationGroup = [&](GameObject* object) {
+            if (object && decorationGroupID > 0) {
+                editor->addObjectToGroup(object, decorationGroupID);
+            }
+        };
         // Secondary pieces must also respect the original layout. The main
         // anchor is already filtered by buildDecorationPlan, but its layered
         // accents used to be placed blindly and could land inside nearby blocks.
@@ -675,6 +684,7 @@ class $modify(IADecoEditorUI, EditorUI) {
             auto added = editor->createObject(objectID, { x, y }, false);
             if (added) {
                 ++created;
+                addToDecorationGroup(added);
                 registerGenerated(plan[i].x, plan[i].y);
 
                 // Apply a deliberate ocean palette to the actual level objects.
@@ -761,6 +771,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                         accentA, { x - offsetX, y + offsetY }, false
                     );
                     if (accentOne) {
+                        addToDecorationGroup(accentOne);
                         accentOne->setScale(detailScale);
                         accentOne->setRotation((tidal ? -24.f : 45.f) + angleVariation);
                         accentOne->setObjectColor(tidal
@@ -786,6 +797,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                         accentB, { x + offsetX, y - offsetY }, false
                     );
                     if (accentTwo) {
+                        addToDecorationGroup(accentTwo);
                         accentTwo->setScale(detailScale);
                         accentTwo->setRotation((tidal ? 24.f : -45.f) - angleVariation);
                         accentTwo->setObjectColor(tidal
@@ -810,6 +822,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                             { x, y + offsetY * 1.8f }, false
                         );
                         if (centerDetail) {
+                            addToDecorationGroup(centerDetail);
                             centerDetail->setScale(0.32f + options.complexity * 0.12f);
                             centerDetail->setRotation((tidal ? 0.f : 45.f) + angleVariation * 0.5f);
                             // Finish the center layer with the same controlled
@@ -832,6 +845,30 @@ class $modify(IADecoEditorUI, EditorUI) {
             }
         }
 
+        // Native Pulse triggers are placed along the decorated contour.
+        // They activate in level order and pulse the generated group together.
+        // This is progression-synced; exact music-beat detection is separate
+        // because BPM and song offset vary between levels.
+        if (created > 0 && decorationGroupID > 0) {
+            for (size_t i = 0; i < plan.size(); i += 2) {
+                const float triggerX = left + ((plan[i].x - 10.f) / 204.f) * layoutWidth;
+                const float triggerY = bottom + ((plan[i].y - 6.f) / 64.f) * layoutHeight;
+                auto pulseObject = editor->createObject(1006, { triggerX, triggerY }, false);
+                auto pulse = static_cast<EffectGameObject*>(pulseObject);
+                if (!pulse) continue;
+                pulse->setTargetID(decorationGroupID);
+                pulse->m_pulseTargetType = 1; // Group target
+                pulse->m_pulseMode = 0;       // Color pulse
+                pulse->m_triggerTargetColor = tidal
+                    ? (i % 4 == 0 ? ccc3(205, 255, 255) : ccc3(80, 235, 255))
+                    : ccc3(255, 65, 78);
+                pulse->m_fadeInDuration = 0.035f;
+                pulse->m_holdDuration = 0.045f;
+                pulse->m_fadeOutDuration = 0.20f;
+                ++pulseTriggersCreated;
+            }
+        }
+
         if (created == 0) {
             FLAlertLayer::create(
                 "IA-Deco | GENERAR",
@@ -843,10 +880,10 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         const std::string message =
             "Se agregaron " + std::to_string(created) +
-            " objetos decorativos en capas con paleta de color aplicada. "
+            " objetos decorativos en capas con paleta de color aplicada y " +
+            std::to_string(pulseTriggersCreated) + " pulsos automaticos por recorrido. "
             "Analisis local: " + analysis.summary + ". "
-            "La beta todavia no genera pulsos animados ni triggers de flash/glow; "
-            "la iluminacion dinamica real requiere una pasada especifica de triggers.";
+            "Los pulsos siguen el avance del nivel; la sincronizacion exacta por BPM y offset musical aun no esta implementada.";
         FLAlertLayer::create("IA-Deco | BETA GENERADA", message, "OK")->show();
         log::info("IA-Deco: generated {} preview-matched objects ({})", created, tidal ? "TIDAL WAVE" : "GRIEF");
     }
