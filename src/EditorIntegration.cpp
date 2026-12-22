@@ -529,8 +529,12 @@ class $modify(IADecoEditorUI, EditorUI) {
             return;
         }
 
-        // Re-map sampled layout centers after the final bounds are known.
+        // Keep a compact sample for the planner, but retain every valid
+        // original object for collision checks. Sampling alone can miss a
+        // nearby block in dense layouts and allow generated details to overlap it.
         mappedLayout.clear();
+        std::vector<iadeco::PreviewPoint> allOccupiedLayout;
+        allOccupiedLayout.reserve(validObjectCount);
         const unsigned int sampleStride = std::max(1u, (validObjectCount + 1199u) / 1200u);
         mappedLayout.reserve(std::min(validObjectCount, 1200u));
         unsigned int validOrdinal = 0;
@@ -541,19 +545,20 @@ class $modify(IADecoEditorUI, EditorUI) {
             if (!std::isfinite(rect.origin.x) || !std::isfinite(rect.origin.y) ||
                 !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height) ||
                 rect.size.width <= 0.f || rect.size.height <= 0.f) continue;
-            const bool sample = (validOrdinal++ % sampleStride) == 0;
-            if (!sample) continue;
             const float cx = rect.origin.x + rect.size.width * 0.5f;
             const float cy = rect.origin.y + rect.size.height * 0.5f;
-            const float footprint = std::max(
+            const float footprint = std::clamp(std::max(
                 rect.size.width / layoutWidth * 204.f,
                 rect.size.height / layoutHeight * 64.f
-            ) * 0.5f;
-            mappedLayout.push_back({
+            ) * 0.5f, 0.f, 14.f);
+            const iadeco::PreviewPoint occupiedPoint{
                 10.f + ((cx - left) / layoutWidth) * 204.f,
                 6.f + ((cy - bottom) / layoutHeight) * 64.f,
-                std::clamp(footprint, 0.f, 14.f)
-            });
+                footprint
+            };
+            allOccupiedLayout.push_back(occupiedPoint);
+            const bool sample = (validOrdinal++ % sampleStride) == 0;
+            if (sample) mappedLayout.push_back(occupiedPoint);
         }
 
         const auto style = Mod::get()->getSettingValue<std::string>("style");
@@ -574,7 +579,24 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         // Use the same planner as the on-screen preview so the proposal and
         // generated positions are based on one shared layout-aware plan.
-        const auto plan = iadeco::buildDecorationPlan(mappedLayout, options);
+        const auto proposedPlan = iadeco::buildDecorationPlan(mappedLayout, options);
+        // Reject anchor points that collide with any original object, including
+        // objects omitted from the planner's performance-oriented sample.
+        std::vector<iadeco::PreviewPoint> plan;
+        plan.reserve(proposedPlan.size());
+        for (const auto& candidate : proposedPlan) {
+            bool clear = true;
+            for (const auto& occupied : allOccupiedLayout) {
+                const float dx = candidate.x - occupied.x;
+                const float dy = candidate.y - occupied.y;
+                const float safeRadius = std::clamp(occupied.radius, 0.f, 14.f) + 1.65f;
+                if (dx * dx + dy * dy < safeRadius * safeRadius) {
+                    clear = false;
+                    break;
+                }
+            }
+            if (clear) plan.push_back(candidate);
+        }
         int created = 0;
         // Secondary pieces must also respect the original layout. The main
         // anchor is already filtered by buildDecorationPlan, but its layered
@@ -584,7 +606,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         std::vector<iadeco::PreviewPoint> generatedFootprints;
         generatedFootprints.reserve(plan.size() * 4u);
         const auto canPlaceDetail = [&](float normalizedX, float normalizedY) {
-            for (const auto& occupied : mappedLayout) {
+            for (const auto& occupied : allOccupiedLayout) {
                 const float dx = occupied.x - normalizedX;
                 const float dy = occupied.y - normalizedY;
                 const float safeRadius = std::clamp(occupied.radius, 0.f, 14.f) + 1.65f;
