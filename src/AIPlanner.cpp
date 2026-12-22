@@ -11,11 +11,20 @@ LayoutAnalysis analyzeLayout(const std::vector<PreviewPoint>& points) {
     std::array<unsigned int, 24> zoneCounts{};
     unsigned int edgeObjects = 0;
     unsigned int busiestZone = 0;
+    double sumX = 0.0, sumY = 0.0;
+    double sumXX = 0.0, sumYY = 0.0, sumXY = 0.0;
+    std::vector<PreviewPoint> valid;
+    valid.reserve(points.size());
 
     for (const auto& point : points) {
         if (!std::isfinite(point.x) || !std::isfinite(point.y)) continue;
 
         ++result.objectCount;
+        valid.push_back(point);
+        sumX += point.x; sumY += point.y;
+        sumXX += static_cast<double>(point.x) * point.x;
+        sumYY += static_cast<double>(point.y) * point.y;
+        sumXY += static_cast<double>(point.x) * point.y;
         const int column = std::clamp(static_cast<int>(point.x / 224.f * 8.f), 0, 7);
         const int row = std::clamp(static_cast<int>(point.y / 76.f * 3.f), 0, 2);
         ++zoneCounts[static_cast<size_t>(row * 8 + column)];
@@ -38,6 +47,42 @@ LayoutAnalysis analyzeLayout(const std::vector<PreviewPoint>& points) {
             occupiedZoneMean += static_cast<float>(count);
         }
         busiestZone = std::max(busiestZone, count);
+    }
+
+    // Estimate whether the layout has a dominant geometric flow. This is a
+    // lightweight covariance analysis, not a learned model: it helps Ozi
+    // choose between continuous contour detail and a more restrained pattern.
+    if (result.objectCount > 2) {
+        const double n = static_cast<double>(result.objectCount);
+        const double mx = sumX / n, my = sumY / n;
+        const double xx = std::max(0.0, sumXX / n - mx * mx);
+        const double yy = std::max(0.0, sumYY / n - my * my);
+        const double xy = sumXY / n - mx * my;
+        const double trace = xx + yy;
+        const double discriminant = std::sqrt(std::max(0.0,
+            (xx - yy) * (xx - yy) + 4.0 * xy * xy));
+        result.structuralLinearity = trace > 0.001
+            ? static_cast<float>(std::clamp(discriminant / trace, 0.0, 1.0)) : 0.f;
+    }
+
+    // Count isolated anchors so the planner does not blindly add dense ribbons
+    // around disconnected pieces of a layout.
+    if (valid.size() > 1) {
+        unsigned int isolated = 0;
+        for (size_t i = 0; i < valid.size(); ++i) {
+            bool hasNeighbor = false;
+            for (size_t j = 0; j < valid.size(); ++j) {
+                if (i == j) continue;
+                const float dx = valid[i].x - valid[j].x;
+                const float dy = valid[i].y - valid[j].y;
+                if (dx * dx + dy * dy <= 12.f * 12.f) {
+                    hasNeighbor = true;
+                    break;
+                }
+            }
+            if (!hasNeighbor) ++isolated;
+        }
+        result.isolatedRatio = static_cast<float>(isolated) / static_cast<float>(valid.size());
     }
 
     result.coverage = static_cast<float>(result.occupiedZones) /
@@ -70,9 +115,10 @@ LayoutAnalysis analyzeLayout(const std::vector<PreviewPoint>& points) {
         (result.edgeCoverage - 0.62f) * 0.16f, 0.f, 0.07f
     );
     const float imbalancePenalty = result.zoneImbalance * 0.055f;
+    const float isolationPenalty = result.isolatedRatio * 0.10f;
     result.recommendedDensity = std::clamp(
         0.78f - result.coverage * 0.48f - concentrationPenalty -
-        edgePenalty - imbalancePenalty,
+        edgePenalty - imbalancePenalty - isolationPenalty,
         0.24f, 0.78f
     );
 
@@ -82,6 +128,10 @@ LayoutAnalysis analyzeLayout(const std::vector<PreviewPoint>& points) {
         result.summary = "layout disperso; hay muchas zonas libres para decorar";
     } else if (result.concentration > 0.22f || result.zoneImbalance > 0.68f) {
         result.summary = "distribucion irregular; Ozi reduce la carga en zonas saturadas";
+    } else if (result.isolatedRatio > 0.55f) {
+        result.summary = "piezas separadas; Ozi evita unirlas con decoracion excesiva";
+    } else if (result.structuralLinearity > 0.72f) {
+        result.summary = "flujo estructural claro; Ozi prioriza capas que siguen la forma";
     } else if (result.coverage > 0.72f) {
         result.summary = "layout muy extendido; se recomienda decoracion controlada";
     } else if (result.edgeCoverage > 0.72f) {
@@ -128,6 +178,18 @@ void applyIntelligentTuning(Options& options, const LayoutAnalysis& analysis) {
 
     if (analysis.edgeCoverage > 0.72f) {
         options.complexity *= 0.92f;
+    }
+    // Coherent long structures can support richer contour layers. Disconnected
+    // layouts get less density so decoration does not become visual noise.
+    if (analysis.structuralLinearity > 0.72f && analysis.objectCount >= 20) {
+        options.complexity = std::min(1.f, options.complexity +
+            (analysis.structuralLinearity - 0.72f) * 0.18f);
+    }
+    if (analysis.isolatedRatio > 0.35f) {
+        const float isolationPenalty = std::clamp(
+            (analysis.isolatedRatio - 0.35f) * 0.30f, 0.f, 0.16f);
+        options.density *= (1.f - isolationPenalty);
+        options.complexity *= (1.f - isolationPenalty * 0.5f);
     }
     options.complexity = std::clamp(options.complexity, 0.f, 1.f);
 }

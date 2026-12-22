@@ -16,6 +16,8 @@ struct LayoutAnalysis {
     float concentration = 0.f;
     float edgeCoverage = 0.f;
     float zoneImbalance = 0.f;
+    float structuralLinearity = 0.f;
+    float isolatedRatio = 0.f;
     float recommendedDensity = 0.5f;
     std::string summary;
 };
