@@ -624,10 +624,10 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         constexpr unsigned int kMaxLayoutObjects = 15000;
         const unsigned int objectCount = objects->count();
-        if (objectCount > kMaxLayoutObjects) {
+        if (objectCount >= kMaxLayoutObjects) {
             FLAlertLayer::create(
                 "IA-Deco | LIMIT",
-                "Este layout supera el limite de 15.000 objetos. Reduce la cantidad de objetos del layout y vuelve a generar.",
+                "El nivel ya alcanzo el limite de 15.000 objetos. IA-Deco no agregara mas objetos para evitar superar el limite.",
                 "OK"
             )->show();
             return;
@@ -739,6 +739,17 @@ class $modify(IADecoEditorUI, EditorUI) {
             }
             if (clear) plan.push_back(candidate);
         }
+
+        // Reserve capacity for every possible object in a cluster, a bridge,
+        // and a Pulse trigger. Six details per anchor is the current maximum;
+        // one bridge and one trigger per anchor are reserved conservatively.
+        // This keeps the final level at or below 15,000 objects, not just the
+        // original layout.
+        constexpr unsigned int kMaxTotalLevelObjects = 15000;
+        const unsigned int availableSlots = kMaxTotalLevelObjects - objectCount;
+        const size_t maxSafeAnchors = static_cast<size_t>(availableSlots / 8u);
+        if (plan.size() > maxSafeAnchors) plan.resize(maxSafeAnchors);
+
         int created = 0;
         int pulseTriggersCreated = 0;
         // All generated decoration shares a fresh group so native Pulse
