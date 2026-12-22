@@ -104,8 +104,9 @@ std::vector<PreviewPoint> buildDecorationPlan(
 
     const float worldWidth = std::max(1.f, options.layoutWidth);
     const float worldHeight = std::max(1.f, options.layoutHeight);
-    const float spacing = 4.2f + (1.f - density) * 1.8f;
-    const float worldGap = 9.f + (1.f - density) * 5.f;
+    // Tidal Wave uses tighter, flowing layers; Grief keeps more negative space.
+    const float spacing = (tidal ? 3.65f : 4.2f) + (1.f - density) * 1.8f;
+    const float worldGap = (tidal ? 7.6f : 9.f) + (1.f - density) * 5.f;
     const size_t stride = density > 0.72f ? 1u : density > 0.34f ? 2u : 3u;
 
     std::vector<PreviewPoint> suggestions;
@@ -175,7 +176,8 @@ std::vector<PreviewPoint> buildDecorationPlan(
 
         // Secondary flowing ribbon. It is less frequent so the result keeps
         // hierarchy and negative space rather than becoming a field of dots.
-        if (complexity > 0.30f && (i / stride) % 3 == 0) {
+        if (complexity > 0.30f &&
+            (i / stride) % (tidal ? 2u : 3u) == 0) {
             const float outerOffset = baseOffset + (tidal ? 7.0f : 5.5f);
             tryAdd(
                 point.x + normalX * outerOffset * -side,
@@ -184,9 +186,22 @@ std::vector<PreviewPoint> buildDecorationPlan(
             );
         }
 
+        // A third, finer ocean ribbon gives the Tidal preset layered depth.
+        // It follows the same contour normal and is sparse enough to preserve
+        // readable negative space instead of turning into random object spam.
+        if (tidal && complexity > 0.78f && (i / stride) % 5 == 0) {
+            const float fineOffset = baseOffset + 10.0f;
+            tryAdd(
+                point.x + normalX * fineOffset * side + tangentX * wave * 0.55f,
+                point.y + normalY * fineOffset * side + tangentY * wave * 0.55f,
+                i + 47u, suggestions
+            );
+        }
+
         // Small bridge accents add rhythm between contour anchors at high detail.
-        if (complexity > 0.72f && i + stride < ordered.size() &&
-            (i / stride) % 4 == 0) {
+        if (complexity > (tidal ? 0.64f : 0.72f) &&
+            i + stride < ordered.size() &&
+            (i / stride) % (tidal ? 3u : 4u) == 0) {
             const auto& next = ordered[std::min(i + stride, ordered.size() - 1)];
             const float midX = (point.x + next.x) * 0.5f;
             const float midY = (point.y + next.y) * 0.5f;
@@ -206,7 +221,7 @@ std::vector<PreviewPoint> buildDecorationPlan(
         });
 
     const size_t maxSuggestions = static_cast<size_t>(
-        std::lround(70.f + density * 150.f)
+        std::lround((tidal ? 90.f : 70.f) + density * (tidal ? 170.f : 150.f))
     );
     if (suggestions.size() > maxSuggestions) suggestions.resize(maxSuggestions);
     return suggestions;
@@ -226,7 +241,7 @@ std::vector<PreviewMark> buildPreviewMarks(
         const float rhythm = static_cast<float>(i) * (tidal ? 0.43f : 0.91f);
         marks.push_back({
             suggestions[i],
-            (tidal ? 2.8f : 2.2f) + complexity * (tidal ? 2.6f : 2.0f) + effects * 1.2f,
+            (tidal ? 3.1f : 2.2f) + complexity * (tidal ? 3.0f : 2.0f) + effects * 1.35f,
             rhythm,
             tidal
         });
