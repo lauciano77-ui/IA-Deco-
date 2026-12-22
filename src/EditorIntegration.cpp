@@ -256,12 +256,10 @@ class $modify(IADecoEditorUI, EditorUI) {
         // Load the user's actual reference artwork from the mod resources.
         // Images are intentionally displayed as thumbnails, not approximated
         // with placeholder lines or symbols.
-        auto griefThumb = CCSprite::create(
-            (Mod::get()->getResourcesDir() / "grief.jpg").string().c_str()
-        );
-        auto tidalThumb = CCSprite::create(
-            (Mod::get()->getResourcesDir() / "tidal-wave.jpg").string().c_str()
-        );
+        const auto griefThumbPath = (Mod::get()->getResourcesDir() / "grief.jpg").string();
+        const auto tidalThumbPath = (Mod::get()->getResourcesDir() / "tidal-wave.jpg").string();
+        auto griefThumb = CCSprite::create(griefThumbPath.c_str());
+        auto tidalThumb = CCSprite::create(tidalThumbPath.c_str());
         // Card backplates keep the two reference images visually separated.
         auto griefCard = CCLayerColor::create(
             ccc4(25, 15, 29, 255), panelWidth * 0.43f, 56.f
@@ -288,7 +286,19 @@ class $modify(IADecoEditorUI, EditorUI) {
             griefThumb->setScale(fitScale);
             panel->addChild(griefThumb, 8);
         } else {
-            log::warn("IA-Deco: GRIEF reference thumbnail could not be loaded.");
+            log::warn("IA-Deco: GRIEF reference thumbnail could not be loaded; showing safe fallback.");
+            auto fallback = CCLayerColor::create(ccc4(105, 8, 25, 255), panelWidth * 0.40f, 42.f);
+            if (fallback) {
+                fallback->setPosition({ panelWidth * 0.27f, panelHeight - 136.f });
+                panel->addChild(fallback, 8);
+                auto fallbackLabel = CCLabelBMFont::create("GRIEF STYLE", "goldFont.fnt");
+                if (fallbackLabel) {
+                    fallbackLabel->setPosition({ panelWidth * 0.27f, panelHeight - 115.f });
+                    fallbackLabel->setScale(0.42f);
+                    fallbackLabel->setColor(ccc3(255, 115, 125));
+                    panel->addChild(fallbackLabel, 9);
+                }
+            }
         }
 
         if (tidalThumb) {
@@ -301,7 +311,19 @@ class $modify(IADecoEditorUI, EditorUI) {
             tidalThumb->setScale(fitScale);
             panel->addChild(tidalThumb, 8);
         } else {
-            log::warn("IA-Deco: TIDAL WAVE reference thumbnail could not be loaded.");
+            log::warn("IA-Deco: TIDAL WAVE reference thumbnail could not be loaded; showing safe fallback.");
+            auto fallback = CCLayerColor::create(ccc4(5, 105, 145, 255), panelWidth * 0.40f, 42.f);
+            if (fallback) {
+                fallback->setPosition({ panelWidth * 0.73f, panelHeight - 136.f });
+                panel->addChild(fallback, 8);
+                auto fallbackLabel = CCLabelBMFont::create("TIDAL WAVE", "goldFont.fnt");
+                if (fallbackLabel) {
+                    fallbackLabel->setPosition({ panelWidth * 0.73f, panelHeight - 115.f });
+                    fallbackLabel->setScale(0.42f);
+                    fallbackLabel->setColor(ccc3(170, 250, 255));
+                    panel->addChild(fallbackLabel, 9);
+                }
+            }
         }
 
         // Framed miniature preview area, separated from the preset cards.
