@@ -113,12 +113,14 @@ std::vector<PreviewPoint> buildDecorationPlan(
     const float worldWidth = std::max(1.f, options.layoutWidth);
     const float worldHeight = std::max(1.f, options.layoutHeight);
     // Tidal Wave uses tighter, flowing layers; Grief keeps more negative space.
-    const float spacing = (tidal ? 3.65f : 4.2f) + (1.f - density) * 1.8f;
-    const float worldGap = (tidal ? 7.6f : 9.f) + (1.f - density) * 5.f;
+    // Tidal Wave is built from connected, closely spaced contour bands.
+    // The earlier wide spacing left isolated stamps and broken-looking arcs.
+    const float spacing = (tidal ? 2.45f : 4.2f) + (1.f - density) * 1.2f;
+    const float worldGap = (tidal ? 5.2f : 9.f) + (1.f - density) * 3.5f;
     const size_t stride = density > 0.72f ? 1u : density > 0.34f ? 2u : 3u;
 
     std::vector<PreviewPoint> suggestions;
-    suggestions.reserve(std::min<size_t>(ordered.size() * 3u, 660u));
+    suggestions.reserve(std::min<size_t>(ordered.size() * 5u, 1200u));
 
     const auto tryAdd = [&](float x, float y, size_t,
                             std::vector<PreviewPoint>& output) {
@@ -193,8 +195,8 @@ std::vector<PreviewPoint> buildDecorationPlan(
             i, suggestions
         );
 
-        // Secondary flowing ribbon. It is less frequent so the result keeps
-        // hierarchy and negative space rather than becoming a field of dots.
+        // Opposing outer ribbon. Tidal uses a tighter cadence so the bands
+        // read as one designed ocean structure rather than isolated stamps.
         if (complexity > 0.30f &&
             rhythmCell % (tidal ? 2 : 3) == 0) {
             const float outerOffset = baseOffset + (tidal ? 7.0f : 5.5f);
@@ -205,10 +207,20 @@ std::vector<PreviewPoint> buildDecorationPlan(
             );
         }
 
-        // A third, finer ocean ribbon gives the Tidal preset layered depth.
-        // It follows the same contour normal and is sparse enough to preserve
-        // readable negative space instead of turning into random object spam.
-        if (tidal && complexity > 0.78f && rhythmCell % 5 == 0) {
+        // A fine inner ribbon runs close to the main contour. This is the
+        // missing structural layer: it reinforces long flowing shapes instead
+        // of adding another unrelated object far from the silhouette.
+        if (tidal && complexity > 0.55f && rhythmCell % 2 == 0) {
+            const float innerOffset = baseOffset + 3.6f;
+            tryAdd(
+                point.x + normalX * innerOffset * side + tangentX * wave * 0.22f,
+                point.y + normalY * innerOffset * side + tangentY * wave * 0.22f,
+                i + 41u, suggestions
+            );
+        }
+
+        // A third, finer ocean ribbon adds depth at a slower cadence.
+        if (tidal && complexity > 0.78f && rhythmCell % 4 == 0) {
             const float fineOffset = baseOffset + 10.0f;
             tryAdd(
                 point.x + normalX * fineOffset * side + tangentX * wave * 0.55f,
@@ -218,9 +230,9 @@ std::vector<PreviewPoint> buildDecorationPlan(
         }
 
         // Small bridge accents add rhythm between contour anchors at high detail.
-        if (complexity > (tidal ? 0.64f : 0.72f) &&
+        if (complexity > (tidal ? 0.58f : 0.72f) &&
             i + stride < ordered.size() &&
-            rhythmCell % (tidal ? 3 : 4) == 0) {
+            rhythmCell % (tidal ? 2 : 4) == 0) {
             const auto& next = ordered[std::min(i + stride, ordered.size() - 1)];
             const float midX = (point.x + next.x) * 0.5f;
             const float midY = (point.y + next.y) * 0.5f;
@@ -240,7 +252,7 @@ std::vector<PreviewPoint> buildDecorationPlan(
         });
 
     const size_t maxSuggestions = static_cast<size_t>(
-        std::lround((tidal ? 90.f : 70.f) + density * (tidal ? 170.f : 150.f))
+        std::lround((tidal ? 220.f : 70.f) + density * (tidal ? 200.f : 150.f))
     );
     if (suggestions.size() > maxSuggestions) suggestions.resize(maxSuggestions);
     return suggestions;
