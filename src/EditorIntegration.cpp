@@ -900,6 +900,48 @@ class $modify(IADecoEditorUI, EditorUI) {
                         }
                     }
                 }
+
+                // Tidal-only micro fins create a more sculpted, multi-layer
+                // ocean cluster. They are deliberately sparse and collision
+                // checked so they read as designed accents, not random spam.
+                if (tidal && options.complexity >= 0.72f && i % 2 == 0) {
+                    const float finOffsetX = normalizedOffsetX * 1.75f;
+                    const float finOffsetY = normalizedOffsetY * 0.42f;
+                    const float finScale = 0.24f + options.complexity * 0.12f;
+                    const float finLeftX = plan[i].x - finOffsetX;
+                    const float finLeftY = plan[i].y - finOffsetY;
+                    if (canPlaceDetail(finLeftX, finLeftY)) {
+                        auto fin = editor->createObject(157,
+                            { x - offsetX * 1.75f, y - offsetY * 0.42f }, false);
+                        if (fin) {
+                            addToDecorationGroup(fin);
+                            fin->setScale(finScale);
+                            fin->setRotation(-38.f + angleVariation);
+                            fin->setObjectColor(ccc3(55, 225, 255));
+                            if (i % 10 == 0) {
+                                fin->addEmptyGlow();
+                                fin->setGlowColor(ccc3(70, 220, 255));
+                                fin->setGlowOpacity(125);
+                            }
+                            registerGenerated(finLeftX, finLeftY);
+                            ++created;
+                        }
+                    }
+                    const float finRightX = plan[i].x + finOffsetX;
+                    const float finRightY = plan[i].y + finOffsetY;
+                    if (canPlaceDetail(finRightX, finRightY)) {
+                        auto fin = editor->createObject(150,
+                            { x + offsetX * 1.75f, y + offsetY * 0.42f }, false);
+                        if (fin) {
+                            addToDecorationGroup(fin);
+                            fin->setScale(finScale * 0.92f);
+                            fin->setRotation(38.f - angleVariation);
+                            fin->setObjectColor(ccc3(135, 115, 255));
+                            registerGenerated(finRightX, finRightY);
+                            ++created;
+                        }
+                    }
+                }
             }
         }
 
