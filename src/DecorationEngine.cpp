@@ -97,8 +97,16 @@ std::vector<PreviewPoint> buildDecorationPlan(
         const float angle = 0.5f * std::atan2(2.f * xy, xx - yy);
         float tx = std::cos(angle);
         float ty = std::sin(angle);
-        // Consistent orientation prevents sudden normal flips along the path.
-        if (tx < 0.f) { tx = -tx; ty = -ty; }
+        // Orient the principal axis toward the weighted local neighborhood.
+        // This also stabilizes nearly vertical contours, where forcing tx >= 0
+        // can randomly reverse the normal from one anchor to the next.
+        const float direction = tx * meanX + ty * meanY;
+        if (direction < -0.001f ||
+            (std::fabs(direction) <= 0.001f &&
+             (tx < -0.001f || (std::fabs(tx) <= 0.001f && ty < 0.f)))) {
+            tx = -tx;
+            ty = -ty;
+        }
         return std::pair<float, float>{tx, ty};
     };
 
@@ -119,6 +127,10 @@ std::vector<PreviewPoint> buildDecorationPlan(
             std::clamp(y, 4.f, 70.f),
             0.f
         };
+        // Apply deterministic variation before collision checks so the final
+        // stored position is the same position that was actually validated.
+        const float micro = std::sin(candidate.x * 0.31f + candidate.y * 0.17f) * 0.18f;
+        candidate.y = std::clamp(candidate.y + micro, 4.f, 70.f);
 
         bool anchored = false;
         for (const auto& point : ordered) {
@@ -144,10 +156,6 @@ std::vector<PreviewPoint> buildDecorationPlan(
                 return;
             }
         }
-        // Coordinate-derived micro variation is stable across editor reloads and
-        // independent of the order in which Geometry Dash stores its objects.
-        const float micro = std::sin(candidate.x * 0.31f + candidate.y * 0.17f) * 0.18f;
-        candidate.y = std::clamp(candidate.y + micro, 4.f, 70.f);
         output.push_back(candidate);
     };
 
