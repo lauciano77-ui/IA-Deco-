@@ -1012,6 +1012,47 @@ class $modify(IADecoEditorUI, EditorUI) {
             }
         }
 
+        // Connect nearby Tidal anchors with small tangent-aligned bridge pieces.
+        // The previous generator decorated every anchor as an isolated cluster;
+        // these links create readable flowing bands across short contour gaps.
+        if (tidal && plan.size() > 1) {
+            for (size_t i = 1; i < plan.size() && created < 14900; ++i) {
+                const auto& a = plan[i - 1];
+                const auto& b = plan[i];
+                const float dxWorld = (b.x - a.x) * layoutWidth / 204.f;
+                const float dyWorld = (b.y - a.y) * layoutHeight / 64.f;
+                const float distance = std::sqrt(dxWorld * dxWorld + dyWorld * dyWorld);
+                // Do not bridge unrelated branches or long empty gaps.
+                if (distance < 4.0f || distance > 15.0f) continue;
+
+                const float angle = std::atan2(dyWorld, dxWorld) * 57.2957795f;
+                const float midX = (a.x + b.x) * 0.5f;
+                const float midY = (a.y + b.y) * 0.5f;
+                if (!canPlaceDetail(midX, midY)) continue;
+
+                const float worldX = left + ((midX - 10.f) / 204.f) * layoutWidth;
+                const float worldY = bottom + ((midY - 6.f) / 64.f) * layoutHeight;
+                auto bridge = editor->createObject(
+                    (i % 2 == 0) ? 157 : 150, { worldX, worldY }, false
+                );
+                if (!bridge) continue;
+
+                addToDecorationGroup(bridge);
+                bridge->setScale(std::clamp(0.20f + options.complexity * 0.10f, 0.20f, 0.30f));
+                bridge->setRotation(angle);
+                bridge->setObjectColor((i % 3 == 0)
+                    ? ccc3(180, 255, 255)
+                    : (i % 3 == 1 ? ccc3(55, 220, 255) : ccc3(100, 145, 255)));
+                if (options.effects > 0.72f && i % 5 == 0) {
+                    bridge->addEmptyGlow();
+                    bridge->setGlowColor(ccc3(100, 235, 255));
+                    bridge->setGlowOpacity(105);
+                }
+                registerGenerated(midX, midY);
+                ++created;
+            }
+        }
+
         // Native Pulse triggers are placed along the decorated contour.
         // They activate in level order and pulse the generated group together.
         // This is progression-synced; exact music-beat detection is separate
