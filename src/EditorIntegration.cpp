@@ -609,6 +609,8 @@ class $modify(IADecoEditorUI, EditorUI) {
     // Opens a dedicated, large preview after the player taps a style card.
     // It uses the same layout analysis and decoration planner as GENERAR.
     void openStylePreview(bool tidal) {
+        if (auto oldPreview = this->getChildByID("ia-deco-style-preview"_spr))
+            this->removeChild(oldPreview, true);
         auto editor = LevelEditorLayer::get();
         auto objects = editor ? editor->getAllObjects() : nullptr;
         const unsigned int count = objects ? objects->count() : 0;
@@ -776,7 +778,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         }
 
         auto menu = CCMenu::create();
-        menu->setPosition(CCPointZero);
+        menu->setPosition({0.f, 0.f});
         auto backLabel = CCLabelBMFont::create("BACK", "bigFont.fnt");
         auto generateLabel = CCLabelBMFont::create("GENERATE", "bigFont.fnt");
         if (backLabel) {
