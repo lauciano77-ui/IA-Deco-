@@ -404,17 +404,38 @@ class $modify(IADecoEditorUI, EditorUI) {
                     };
                     mappedObjects.push_back(point);
 
-                    // Draw the user's real layout as tiny structural outlines,
-                    // not as a cloud of dots. This keeps the preview recognizable.
+                    // Render the original layout as readable block silhouettes.
+                    // A dark outer stroke preserves contrast; the colored inner
+                    // stroke and cross-highlight make the structure visible at
+                    // the small mobile preview scale instead of looking like dots.
                     const float x1 = 4.f + ((rect.origin.x - left) / layoutWidth) * 204.f * scaleX;
                     const float x2 = 4.f + ((rect.origin.x + rect.size.width - left) / layoutWidth) * 204.f * scaleX;
                     const float y1 = 5.f + ((rect.origin.y - bottom) / layoutHeight) * 64.f * scaleY;
                     const float y2 = 5.f + ((rect.origin.y + rect.size.height - bottom) / layoutHeight) * 64.f * scaleY;
-                    const ccColor4F layoutLine{ 0.48f, 0.58f, 0.72f, 0.82f };
-                    drawing->drawSegment({ x1, y1 }, { x2, y1 }, 0.85f, layoutLine);
-                    drawing->drawSegment({ x2, y1 }, { x2, y2 }, 0.85f, layoutLine);
-                    drawing->drawSegment({ x2, y2 }, { x1, y2 }, 0.85f, layoutLine);
-                    drawing->drawSegment({ x1, y2 }, { x1, y1 }, 0.85f, layoutLine);
+                    const ccColor4F blockShadow{ 0.005f, 0.012f, 0.025f, 0.98f };
+                    const ccColor4F blockEdge = tidal
+                        ? ccColor4F{ 0.12f, 0.42f, 0.62f, 0.98f }
+                        : ccColor4F{ 0.42f, 0.035f, 0.075f, 0.98f };
+                    const float edgeWidth = std::clamp(
+                        std::min(x2 - x1, y2 - y1) * 0.18f, 1.0f, 2.6f
+                    );
+                    // Shadow and colored edge on all four sides.
+                    drawing->drawSegment({ x1, y1 }, { x2, y1 }, edgeWidth + 1.8f, blockShadow);
+                    drawing->drawSegment({ x2, y1 }, { x2, y2 }, edgeWidth + 1.8f, blockShadow);
+                    drawing->drawSegment({ x2, y2 }, { x1, y2 }, edgeWidth + 1.8f, blockShadow);
+                    drawing->drawSegment({ x1, y2 }, { x1, y1 }, edgeWidth + 1.8f, blockShadow);
+                    drawing->drawSegment({ x1, y1 }, { x2, y1 }, edgeWidth, blockEdge);
+                    drawing->drawSegment({ x2, y1 }, { x2, y2 }, edgeWidth, blockEdge);
+                    drawing->drawSegment({ x2, y2 }, { x1, y2 }, edgeWidth, blockEdge);
+                    drawing->drawSegment({ x1, y2 }, { x1, y1 }, edgeWidth, blockEdge);
+                    // A restrained diagonal highlight gives each block a face.
+                    if ((x2 - x1) > 2.0f && (y2 - y1) > 2.0f) {
+                        drawing->drawSegment(
+                            { x1 + 0.8f, y1 + 0.8f },
+                            { x2 - 0.8f, y2 - 0.8f },
+                            0.65f, objectColor
+                        );
+                    }
                 }
             }
 
