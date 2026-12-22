@@ -12,6 +12,46 @@
 
 using namespace geode::prelude;
 
+// A small floating menu that can be dragged around the editor screen.
+class DraggableIADecoMenu : public CCMenu {
+public:
+    static DraggableIADecoMenu* create() {
+        auto ret = new DraggableIADecoMenu();
+        if (ret && ret->init()) {
+            ret->autorelease();
+            return ret;
+        }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+
+    bool ccTouchBegan(CCTouch* touch, CCEvent* event) override {
+        if (!CCMenu::ccTouchBegan(touch, event)) return false;
+        if (auto parent = this->getParent()) {
+            m_lastTouch = parent->convertToNodeSpace(touch->getLocation());
+        }
+        return true;
+    }
+
+    void ccTouchMoved(CCTouch* touch, CCEvent* event) override {
+        CCMenu::ccTouchMoved(touch, event);
+        auto parent = this->getParent();
+        if (!parent) return;
+        const auto current = parent->convertToNodeSpace(touch->getLocation());
+        const auto delta = current - m_lastTouch;
+        auto position = this->getPosition();
+        position += delta;
+        const auto size = CCDirector::sharedDirector()->getWinSize();
+        position.x = std::clamp(position.x, 18.f, size.width - 18.f);
+        position.y = std::clamp(position.y, 18.f, size.height - 18.f);
+        this->setPosition(position);
+        m_lastTouch = current;
+    }
+
+private:
+    CCPoint m_lastTouch = CCPointZero;
+};
+
 // IA-Deco editor panel: a custom, mobile-friendly layout inspired by the
 // workflow of auto-decoration tools. The preview remains read-only.
 class $modify(IADecoEditorUI, EditorUI) {
@@ -45,7 +85,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         );
         button->setID("ia-deco-editor-button"_spr);
 
-        auto menu = CCMenu::create();
+        auto menu = DraggableIADecoMenu::create();
         if (!menu) return true;
 
         menu->addChild(button);
@@ -115,6 +155,7 @@ class $modify(IADecoEditorUI, EditorUI) {
         panel->setColor(tidal ? ccc3(6, 19, 32) : ccc3(23, 7, 15));
         auto topBar = CCLayerColor::create(ccc4(16, 25, 43, 255), panelWidth - 2.f, 42.f);
         if (topBar) { topBar->setPosition({ 1.f, panelHeight - 43.f }); panel->addChild(topBar, 1); }
+        const ccColor3B accent = tidal ? ccc3(35, 225, 255) : ccc3(190, 20, 38);
         auto accentLine = CCLayerColor::create(ccc4(accent.r, accent.g, accent.b, 255), panelWidth - 28.f, 2.f);
         if (accentLine) { accentLine->setPosition({ 14.f, panelHeight - 45.f }); panel->addChild(accentLine, 2); }
         iadeco::Options options;
@@ -122,9 +163,15 @@ class $modify(IADecoEditorUI, EditorUI) {
         options.density = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f);
         options.effects = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("effects")), 0.f, 1.f);
         options.complexity = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("complexity")), 0.f, 1.f);
+        // Tidal Wave needs a stronger layered baseline than the neutral preset.
+        // Keep the user's settings as minimums, then let Ozi tune the layout.
+        if (tidal) {
+            options.density = std::max(options.density, 0.72f);
+            options.effects = std::max(options.effects, 0.78f);
+            options.complexity = std::max(options.complexity, 0.72f);
+        }
         const bool assistantEnabled = Mod::get()->getSettingValue<bool>("intelligent-assistant");
 
-        const ccColor3B accent = tidal ? ccc3(35, 225, 255) : ccc3(190, 20, 38);
         const ccColor4F objectColor = tidal
             ? ccColor4F{ 0.22f, 0.90f, 1.00f, 1.00f }
             : ccColor4F{ 0.92f, 0.04f, 0.10f, 1.00f };
@@ -592,6 +639,13 @@ class $modify(IADecoEditorUI, EditorUI) {
         options.density = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f);
         options.effects = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("effects")), 0.f, 1.f);
         options.complexity = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("complexity")), 0.f, 1.f);
+        // Tidal Wave needs a stronger layered baseline than the neutral preset.
+        // Keep the user's settings as minimums, then let Ozi tune the layout.
+        if (tidal) {
+            options.density = std::max(options.density, 0.72f);
+            options.effects = std::max(options.effects, 0.78f);
+            options.complexity = std::max(options.complexity, 0.72f);
+        }
         options.layoutWidth = layoutWidth;
         options.layoutHeight = layoutHeight;
 
