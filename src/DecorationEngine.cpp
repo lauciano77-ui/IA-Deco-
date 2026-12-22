@@ -182,7 +182,11 @@ std::vector<PreviewPoint> buildDecorationPlan(
         // Hold each side for a short arc, then transition smoothly. This avoids
         // the tooth-like left/right alternation of the early prototype.
         const float sideWave = std::sin(phase * (tidal ? 0.57f : 0.73f) + 0.35f);
-        const float side = sideWave >= 0.f ? 1.f : -1.f;
+        // Tidal's outer contour changes sides gradually, producing a flowing
+        // ribbon instead of abrupt left/right jumps between neighboring anchors.
+        const float side = tidal
+            ? std::clamp(sideWave * 1.35f, -1.f, 1.f)
+            : (sideWave >= 0.f ? 1.f : -1.f);
         tryAdd(
             point.x + normalX * baseOffset * side + tangentX * wave * 0.35f,
             point.y + normalY * baseOffset * side + tangentY * wave * 0.35f,
@@ -253,7 +257,8 @@ std::vector<PreviewMark> buildPreviewMarks(
     std::vector<PreviewMark> marks;
     marks.reserve(suggestions.size());
     for (size_t i = 0; i < suggestions.size(); ++i) {
-        const float rhythm = static_cast<float>(i) * (tidal ? 0.43f : 0.91f);
+        const float coordinate = suggestions[i].x * 0.82f + suggestions[i].y * 0.18f;
+        const float rhythm = coordinate * (tidal ? 0.052f : 0.071f);
         marks.push_back({
             suggestions[i],
             (tidal ? 3.1f : 2.2f) + complexity * (tidal ? 3.0f : 2.0f) + effects * 1.35f,
