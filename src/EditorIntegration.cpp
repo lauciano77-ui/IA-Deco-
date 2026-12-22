@@ -93,9 +93,9 @@ class $modify(IADecoEditorUI, EditorUI) {
         }
 
         const auto winSize = CCDirector::sharedDirector()->getWinSize();
-        const float panelWidth = std::max(260.f, std::min(380.f, winSize.width - 24.f));
-        const float panelHeight = std::max(260.f, std::min(310.f, winSize.height - 30.f));
-        auto panel = CCLayerColor::create(ccc4(8, 13, 27, 248), panelWidth, panelHeight);
+        const float panelWidth = std::max(300.f, std::min(430.f, winSize.width - 24.f));
+        const float panelHeight = std::max(285.f, std::min(348.f, winSize.height - 24.f));
+        auto panel = CCLayerColor::create(ccc4(7, 11, 22, 252), panelWidth, panelHeight);
         if (!panel) {
             FLAlertLayer::create("IA-Deco", "Could not create the decoration panel.", "OK")->show();
             return;
@@ -112,7 +112,11 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         const auto style = Mod::get()->getSettingValue<std::string>("style");
         const bool tidal = style == "TIDAL WAVE-inspired";
-        panel->setColor(tidal ? ccc3(7, 20, 34) : ccc3(27, 5, 12));
+        panel->setColor(tidal ? ccc3(6, 19, 32) : ccc3(23, 7, 15));
+        auto topBar = CCLayerColor::create(ccc4(16, 25, 43, 255), panelWidth - 2.f, 42.f);
+        if (topBar) { topBar->setPosition({ 1.f, panelHeight - 43.f }); panel->addChild(topBar, 1); }
+        auto accentLine = CCLayerColor::create(ccc4(accent.r, accent.g, accent.b, 255), panelWidth - 28.f, 2.f);
+        if (accentLine) { accentLine->setPosition({ 14.f, panelHeight - 45.f }); panel->addChild(accentLine, 2); }
         iadeco::Options options;
         options.style = tidal ? iadeco::Style::TidalWaveInspired : iadeco::Style::GriefInspired;
         options.density = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f);
@@ -157,7 +161,7 @@ class $modify(IADecoEditorUI, EditorUI) {
             panel->addChild(title, 5);
         }
 
-        auto subtitle = CCLabelBMFont::create("AUTO DECORATION STUDIO", "goldFont.fnt");
+        auto subtitle = CCLabelBMFont::create("AUTO DECO STUDIO", "goldFont.fnt");
         if (subtitle) {
             subtitle->setAnchorPoint({ 0.f, 0.5f });
             subtitle->setPosition({ 112.f, panelHeight - 22.f });
@@ -166,10 +170,10 @@ class $modify(IADecoEditorUI, EditorUI) {
             panel->addChild(subtitle, 5);
         }
 
-        auto styleLabel = CCLabelBMFont::create("SELECT A STYLE", "goldFont.fnt");
+        auto styleLabel = CCLabelBMFont::create("CHOOSE YOUR STYLE", "goldFont.fnt");
         if (styleLabel) {
             styleLabel->setAnchorPoint({ 0.f, 0.5f });
-            styleLabel->setPosition({ 15.f, panelHeight - 52.f });
+            styleLabel->setPosition({ 15.f, panelHeight - 61.f });
             styleLabel->setScale(0.42f);
             styleLabel->setColor(ccc3(220, 230, 245));
             panel->addChild(styleLabel, 5);
@@ -195,8 +199,8 @@ class $modify(IADecoEditorUI, EditorUI) {
             auto tidalButton = CCMenuItemLabel::create(
                 tidalLabel, this, menu_selector(IADecoEditorUI::onIADecoTidal)
             );
-            griefButton->setPosition({ panelWidth * 0.27f, panelHeight - 65.f });
-            tidalButton->setPosition({ panelWidth * 0.73f, panelHeight - 65.f });
+            griefButton->setPosition({ panelWidth * 0.27f, panelHeight - 75.f });
+            tidalButton->setPosition({ panelWidth * 0.73f, panelHeight - 75.f });
             styleMenu->addChild(griefButton);
             styleMenu->addChild(tidalButton);
         }
@@ -213,17 +217,17 @@ class $modify(IADecoEditorUI, EditorUI) {
         );
         // Card backplates keep the two reference images visually separated.
         auto griefCard = CCLayerColor::create(
-            ccc4(22, 13, 24, 255), panelWidth * 0.43f, 48.f
+            ccc4(25, 15, 29, 255), panelWidth * 0.43f, 56.f
         );
         auto tidalCard = CCLayerColor::create(
-            ccc4(8, 26, 38, 255), panelWidth * 0.43f, 48.f
+            ccc4(8, 29, 43, 255), panelWidth * 0.43f, 56.f
         );
         if (griefCard) {
-            griefCard->setPosition({ panelWidth * 0.055f, panelHeight - 130.f });
+            griefCard->setPosition({ panelWidth * 0.055f, panelHeight - 143.f });
             panel->addChild(griefCard, 6);
         }
         if (tidalCard) {
-            tidalCard->setPosition({ panelWidth * 0.515f, panelHeight - 130.f });
+            tidalCard->setPosition({ panelWidth * 0.515f, panelHeight - 143.f });
             panel->addChild(tidalCard, 6);
         }
 
@@ -233,7 +237,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                 (panelWidth * 0.41f) / std::max(1.f, size.width),
                 43.f / std::max(1.f, size.height)
             );
-            griefThumb->setPosition({ panelWidth * 0.27f, panelHeight - 106.f });
+            griefThumb->setPosition({ panelWidth * 0.27f, panelHeight - 115.f });
             griefThumb->setScale(fitScale);
             panel->addChild(griefThumb, 8);
         } else {
@@ -246,7 +250,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                 (panelWidth * 0.41f) / std::max(1.f, size.width),
                 43.f / std::max(1.f, size.height)
             );
-            tidalThumb->setPosition({ panelWidth * 0.73f, panelHeight - 106.f });
+            tidalThumb->setPosition({ panelWidth * 0.73f, panelHeight - 115.f });
             tidalThumb->setScale(fitScale);
             panel->addChild(tidalThumb, 8);
         } else {
@@ -254,8 +258,8 @@ class $modify(IADecoEditorUI, EditorUI) {
         }
 
         // Framed miniature preview area, separated from the preset cards.
-        const float previewY = 91.f;
-        const float previewHeight = panelHeight - 224.f;
+        const float previewY = 82.f;
+        const float previewHeight = panelHeight - 238.f;
         auto previewFrame = CCLayerColor::create(
             ccc4(3, 7, 17, 255), panelWidth - 28.f, previewHeight
         );
@@ -419,9 +423,9 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         auto generateMenu = CCMenu::create();
         generateMenu->setPosition({ 0.f, 0.f });
-        auto generateLabel = CCLabelBMFont::create("GENERAR", "bigFont.fnt");
+        auto generateLabel = CCLabelBMFont::create("DECORATE LEVEL", "bigFont.fnt");
         if (generateLabel) {
-            generateLabel->setScale(0.52f);
+            generateLabel->setScale(0.48f);
             generateLabel->setColor(ccc3(255, 255, 255));
             auto generateButton = CCMenuItemLabel::create(
                 generateLabel, this, menu_selector(IADecoEditorUI::onIADecoGenerate)
@@ -446,12 +450,12 @@ class $modify(IADecoEditorUI, EditorUI) {
             auto assistantButton = CCMenuItemLabel::create(
                 assistantLabel, this, menu_selector(IADecoEditorUI::onIADecoToggleAssistant)
             );
-            assistantButton->setPosition({ panelWidth * 0.5f, 65.f });
+            assistantButton->setPosition({ panelWidth * 0.5f, 61.f });
             assistantMenu->addChild(assistantButton);
         }
         panel->addChild(assistantMenu, 10);
 
-        auto footer = CCLabelBMFont::create("VISTA PREVIA  |  TU NIVEL NO SE MODIFICA", "goldFont.fnt");
+        auto footer = CCLabelBMFont::create("LIVE PREVIEW  |  YOUR LEVEL STAYS SAFE", "goldFont.fnt");
         if (footer) {
             footer->setAnchorPoint({ 0.5f, 0.5f });
             footer->setPosition({ panelWidth * 0.5f, 14.f });
