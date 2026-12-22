@@ -431,6 +431,26 @@ class $modify(IADecoEditorUI, EditorUI) {
         }
         panel->addChild(generateMenu, 10);
 
+        // Expose the local Ozzy assistant switch in the panel. The callback
+        // already refreshes the preview and the setting is applied by the
+        // planner when GENERAR is pressed.
+        auto assistantMenu = CCMenu::create();
+        assistantMenu->setPosition({ 0.f, 0.f });
+        const bool ozzyEnabled = Mod::get()->getSettingValue<bool>("intelligent-assistant");
+        auto assistantLabel = CCLabelBMFont::create(
+            ozzyEnabled ? "OZZY IA: ON" : "OZZY IA: OFF", "goldFont.fnt"
+        );
+        if (assistantLabel) {
+            assistantLabel->setScale(0.34f);
+            assistantLabel->setColor(ozzyEnabled ? ccc3(95, 235, 185) : ccc3(155, 165, 180));
+            auto assistantButton = CCMenuItemLabel::create(
+                assistantLabel, this, menu_selector(IADecoEditorUI::onIADecoToggleAssistant)
+            );
+            assistantButton->setPosition({ panelWidth * 0.5f, 65.f });
+            assistantMenu->addChild(assistantButton);
+        }
+        panel->addChild(assistantMenu, 10);
+
         auto footer = CCLabelBMFont::create("VISTA PREVIA  |  TU NIVEL NO SE MODIFICA", "goldFont.fnt");
         if (footer) {
             footer->setAnchorPoint({ 0.5f, 0.5f });
