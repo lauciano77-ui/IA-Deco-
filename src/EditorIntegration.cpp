@@ -404,25 +404,49 @@ class $modify(IADecoEditorUI, EditorUI) {
                     };
                     mappedObjects.push_back(point);
 
-                    // Draw the user's real layout as tiny structural outlines,
-                    // not as a cloud of dots. This keeps the preview recognizable.
+                    // Render the original layout as readable block silhouettes.
+                    // A dark outer stroke preserves contrast; the colored inner
+                    // stroke and cross-highlight make the structure visible at
+                    // the small mobile preview scale instead of looking like dots.
                     const float x1 = 4.f + ((rect.origin.x - left) / layoutWidth) * 204.f * scaleX;
                     const float x2 = 4.f + ((rect.origin.x + rect.size.width - left) / layoutWidth) * 204.f * scaleX;
                     const float y1 = 5.f + ((rect.origin.y - bottom) / layoutHeight) * 64.f * scaleY;
                     const float y2 = 5.f + ((rect.origin.y + rect.size.height - bottom) / layoutHeight) * 64.f * scaleY;
-                    const ccColor4F layoutLine{ 0.48f, 0.58f, 0.72f, 0.82f };
-                    drawing->drawSegment({ x1, y1 }, { x2, y1 }, 0.85f, layoutLine);
-                    drawing->drawSegment({ x2, y1 }, { x2, y2 }, 0.85f, layoutLine);
-                    drawing->drawSegment({ x2, y2 }, { x1, y2 }, 0.85f, layoutLine);
-                    drawing->drawSegment({ x1, y2 }, { x1, y1 }, 0.85f, layoutLine);
+                    const ccColor4F blockShadow{ 0.005f, 0.012f, 0.025f, 0.98f };
+                    const ccColor4F blockEdge = tidal
+                        ? ccColor4F{ 0.12f, 0.42f, 0.62f, 0.98f }
+                        : ccColor4F{ 0.42f, 0.035f, 0.075f, 0.98f };
+                    const float edgeWidth = std::clamp(
+                        std::min(x2 - x1, y2 - y1) * 0.18f, 1.0f, 2.6f
+                    );
+                    // Shadow and colored edge on all four sides.
+                    drawing->drawSegment({ x1, y1 }, { x2, y1 }, edgeWidth + 1.8f, blockShadow);
+                    drawing->drawSegment({ x2, y1 }, { x2, y2 }, edgeWidth + 1.8f, blockShadow);
+                    drawing->drawSegment({ x2, y2 }, { x1, y2 }, edgeWidth + 1.8f, blockShadow);
+                    drawing->drawSegment({ x1, y2 }, { x1, y1 }, edgeWidth + 1.8f, blockShadow);
+                    drawing->drawSegment({ x1, y1 }, { x2, y1 }, edgeWidth, blockEdge);
+                    drawing->drawSegment({ x2, y1 }, { x2, y2 }, edgeWidth, blockEdge);
+                    drawing->drawSegment({ x2, y2 }, { x1, y2 }, edgeWidth, blockEdge);
+                    drawing->drawSegment({ x1, y2 }, { x1, y1 }, edgeWidth, blockEdge);
+                    // A restrained diagonal highlight gives each block a face.
+                    if ((x2 - x1) > 2.0f && (y2 - y1) > 2.0f) {
+                        drawing->drawSegment(
+                            { x1 + 0.8f, y1 + 0.8f },
+                            { x2 - 0.8f, y2 - 0.8f },
+                            0.65f, objectColor
+                        );
+                    }
                 }
             }
 
             const auto analysis = iadeco::analyzeLayout(mappedObjects);
             if (assistantEnabled) iadeco::applyIntelligentTuning(options, analysis);
-            const auto suggestions = hasUsableLayout
+            const auto draftSuggestions = hasUsableLayout
                 ? iadeco::buildDecorationPlan(mappedObjects, options)
                 : std::vector<iadeco::PreviewPoint>{};
+            const auto suggestions = iadeco::reviewDecorationPlan(
+                mappedObjects, draftSuggestions, options
+            );
 
             if (!hasUsableLayout) {
                 auto emptyLabel = CCLabelBMFont::create(
@@ -585,14 +609,211 @@ class $modify(IADecoEditorUI, EditorUI) {
         this->onIADecoEditorButton(nullptr);
     }
 
+    // Opens a dedicated, large preview after the player taps a style card.
+    // It uses the same layout analysis and decoration planner as GENERAR.
+    void openStylePreview(bool tidal) {
+        if (auto oldPreview = this->getChildByID("ia-deco-style-preview"_spr))
+            this->removeChild(oldPreview, true);
+        auto editor = LevelEditorLayer::get();
+        auto objects = editor ? editor->getAllObjects() : nullptr;
+        const unsigned int count = objects ? objects->count() : 0;
+        float left = std::numeric_limits<float>::max();
+        float right = std::numeric_limits<float>::lowest();
+        float bottom = std::numeric_limits<float>::max();
+        float top = std::numeric_limits<float>::lowest();
+        unsigned int validCount = 0;
+
+        if (objects) {
+            for (unsigned int i = 0; i < count; ++i) {
+                auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
+                if (!object) continue;
+                const auto rect = object->getObjectRect();
+                if (!std::isfinite(rect.origin.x) || !std::isfinite(rect.origin.y) ||
+                    !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height) ||
+                    rect.size.width <= 0.f || rect.size.height <= 0.f) continue;
+                ++validCount;
+                left = std::min(left, rect.origin.x);
+                right = std::max(right, rect.origin.x + rect.size.width);
+                bottom = std::min(bottom, rect.origin.y);
+                top = std::max(top, rect.origin.y + rect.size.height);
+            }
+        }
+
+        const auto win = CCDirector::sharedDirector()->getWinSize();
+        const float w = std::max(280.f, std::min(680.f, win.width - 28.f));
+        const float h = std::max(210.f, std::min(440.f, win.height - 28.f));
+        auto overlay = CCLayerColor::create(ccc4(5, 8, 19, 250), w, h);
+        if (!overlay) return;
+        overlay->setID("ia-deco-style-preview"_spr);
+        overlay->setPosition({ (win.width - w) * 0.5f, (win.height - h) * 0.5f });
+
+        const ccColor3B accent = tidal ? ccc3(55, 225, 255) : ccc3(255, 55, 75);
+        auto header = CCLayerColor::create(ccc4(17, 24, 43, 255), w - 2.f, 42.f);
+        if (header) { header->setPosition({1.f, h - 43.f}); overlay->addChild(header, 1); }
+        auto title = CCLabelBMFont::create(tidal ? "TIDAL WAVE // PREVIEW" : "GRIEF // PREVIEW", "bigFont.fnt");
+        if (title) {
+            title->setAnchorPoint({0.f, 0.5f});
+            title->setPosition({16.f, h - 22.f});
+            title->setScale(0.48f);
+            title->setColor(accent);
+            overlay->addChild(title, 5);
+        }
+
+        const float areaX = 14.f, areaY = 58.f;
+        const float areaW = w - 28.f, areaH = h - 116.f;
+        auto frame = CCLayerColor::create(ccc4(2, 5, 13, 255), areaW, areaH);
+        if (frame) { frame->setPosition({areaX, areaY}); overlay->addChild(frame, 1); }
+
+        auto drawing = CCDrawNode::create();
+        if (drawing) {
+            drawing->setPosition({areaX, areaY});
+            overlay->addChild(drawing, 3);
+            if (validCount > 0 && right - left >= 1.f && top - bottom >= 1.f) {
+                const float mapW = areaW - 16.f, mapH = areaH - 16.f;
+                const float sx = mapW / (right - left);
+                const float sy = mapH / (top - bottom);
+                std::vector<iadeco::PreviewPoint> mapped;
+                mapped.reserve(std::min(validCount, 1200u));
+                const unsigned int stride = std::max(1u, (validCount + 1199u) / 1200u);
+                unsigned int ordinal = 0;
+                for (unsigned int i = 0; i < count; ++i) {
+                    auto object = static_cast<GameObject*>(objects->objectAtIndex(i));
+                    if (!object) continue;
+                    const auto r = object->getObjectRect();
+                    if (!std::isfinite(r.origin.x) || !std::isfinite(r.origin.y) ||
+                        !std::isfinite(r.size.width) || !std::isfinite(r.size.height) ||
+                        r.size.width <= 0.f || r.size.height <= 0.f) continue;
+                    const float cx = r.origin.x + r.size.width * 0.5f;
+                    const float cy = r.origin.y + r.size.height * 0.5f;
+                    const float px = 8.f + (cx - left) * sx;
+                    const float py = 8.f + (cy - bottom) * sy;
+                    const float rw = std::max(1.2f, r.size.width * sx);
+                    const float rh = std::max(1.2f, r.size.height * sy);
+                    const ccColor4F shadow{0.005f, 0.008f, 0.018f, 0.95f};
+                    const ccColor4F edge = tidal
+                        ? ccColor4F{0.08f, 0.58f, 0.78f, 1.f}
+                        : ccColor4F{0.62f, 0.025f, 0.065f, 1.f};
+                    const CCPoint a{px-rw*0.5f, py-rh*0.5f};
+                    const CCPoint b{px+rw*0.5f, py+rh*0.5f};
+                    drawing->drawSegment(a, {b.x,a.y}, 2.4f, shadow);
+                    drawing->drawSegment({b.x,a.y}, b, 2.4f, shadow);
+                    drawing->drawSegment(b, {a.x,b.y}, 2.4f, shadow);
+                    drawing->drawSegment({a.x,b.y}, a, 2.4f, shadow);
+                    drawing->drawSegment(a, {b.x,a.y}, 1.15f, edge);
+                    drawing->drawSegment({b.x,a.y}, b, 1.15f, edge);
+                    drawing->drawSegment(b, {a.x,b.y}, 1.15f, edge);
+                    drawing->drawSegment({a.x,b.y}, a, 1.15f, edge);
+                    if ((ordinal++ % stride) == 0) {
+                        const float radius = std::clamp(std::max(r.size.width / (right-left) * 204.f,
+                            r.size.height / (top-bottom) * 64.f) * 0.5f, 0.f, 14.f);
+                        mapped.push_back({10.f + (cx-left)/(right-left)*204.f,
+                                          6.f + (cy-bottom)/(top-bottom)*64.f, radius});
+                    }
+                }
+
+                iadeco::Options opts;
+                opts.style = tidal ? iadeco::Style::TidalWaveInspired : iadeco::Style::GriefInspired;
+                opts.density = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("density")), 0.f, 1.f);
+                opts.effects = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("effects")), 0.f, 1.f);
+                opts.complexity = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("complexity")), 0.f, 1.f);
+                if (tidal) {
+                    opts.density = std::max(opts.density, 0.72f);
+                    opts.effects = std::max(opts.effects, 0.78f);
+                    opts.complexity = std::max(opts.complexity, 0.72f);
+                }
+                opts.layoutWidth = right-left;
+                opts.layoutHeight = top-bottom;
+                const auto analysis = iadeco::analyzeLayout(mapped);
+                if (Mod::get()->getSettingValue<bool>("intelligent-assistant"))
+                    iadeco::applyIntelligentTuning(opts, analysis);
+                const auto plan = iadeco::buildDecorationPlan(mapped, opts);
+                const auto marks = iadeco::buildPreviewMarks(plan, opts);
+                size_t index = 0;
+                for (const auto& mark : marks) {
+                    const CCPoint p{8.f + mark.position.x / 224.f * mapW,
+                                    8.f + mark.position.y / 76.f * mapH};
+                    const float radius = std::max(2.f, mark.size * 0.62f);
+                    const ccColor4F glow = tidal
+                        ? ccColor4F{0.04f, 0.62f, 1.f, 0.22f}
+                        : ccColor4F{0.92f, 0.015f, 0.04f, 0.24f};
+                    const ccColor4F core = tidal
+                        ? (index % 3 == 0 ? ccColor4F{0.12f,1.f,0.9f,1.f}
+                          : index % 3 == 1 ? ccColor4F{0.18f,0.62f,1.f,1.f}
+                          : ccColor4F{0.65f,0.42f,1.f,1.f})
+                        : ccColor4F{1.f,0.035f,0.075f,1.f};
+                    drawing->drawDot(p, radius * 2.8f, glow);
+                    if (tidal) {
+                        CCPoint prev{p.x-radius*2.f,p.y};
+                        for (int k=1;k<=5;++k) {
+                            const float t=static_cast<float>(k)/5.f;
+                            CCPoint next{p.x-radius*2.f+t*radius*4.f,
+                                p.y+std::sin(mark.phase+t*3.14159f)*radius*0.8f};
+                            drawing->drawSegment(prev,next,1.5f,glow);
+                            drawing->drawSegment(prev,next,0.8f,core);
+                            prev=next;
+                        }
+                    } else {
+                        drawing->drawSegment({p.x-radius,p.y},{p.x,p.y+radius},1.4f,core);
+                        drawing->drawSegment({p.x,p.y+radius},{p.x+radius,p.y},1.4f,core);
+                        drawing->drawSegment({p.x+radius,p.y},{p.x,p.y-radius},1.4f,core);
+                        drawing->drawSegment({p.x,p.y-radius},{p.x-radius,p.y},1.4f,core);
+                    }
+                    ++index;
+                }
+                auto countLabel = CCLabelBMFont::create(
+                    (std::to_string(plan.size()) + " DECORATION ANCHORS").c_str(), "goldFont.fnt");
+                if (countLabel) {
+                    countLabel->setAnchorPoint({0.f,0.5f});
+                    countLabel->setPosition({areaX+8.f, areaY+areaH-10.f});
+                    countLabel->setScale(0.28f);
+                    countLabel->setColor(accent);
+                    overlay->addChild(countLabel, 6);
+                }
+            } else {
+                auto empty = CCLabelBMFont::create("ADD A LAYOUT TO PREVIEW", "goldFont.fnt");
+                if (empty) {
+                    empty->setPosition({areaW*0.5f,areaH*0.5f});
+                    empty->setScale(0.42f);
+                    empty->setColor(ccc3(210,220,235));
+                    drawing->addChild(empty);
+                }
+            }
+        }
+
+        auto menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        auto backLabel = CCLabelBMFont::create("BACK", "bigFont.fnt");
+        auto generateLabel = CCLabelBMFont::create("GENERATE", "bigFont.fnt");
+        if (backLabel) {
+            backLabel->setScale(0.42f);
+            auto back = CCMenuItemLabel::create(backLabel, this, menu_selector(IADecoEditorUI::onIADecoPreviewBack));
+            back->setPosition({w*0.27f, 29.f});
+            menu->addChild(back);
+        }
+        if (generateLabel) {
+            generateLabel->setScale(0.48f);
+            generateLabel->setColor(accent);
+            auto generate = CCMenuItemLabel::create(generateLabel, this, menu_selector(IADecoEditorUI::onIADecoGenerate));
+            generate->setPosition({w*0.72f, 29.f});
+            menu->addChild(generate);
+        }
+        overlay->addChild(menu, 10);
+        this->addChild(overlay, 1002);
+    }
+
+    void onIADecoPreviewBack(CCObject*) {
+        if (auto preview = this->getChildByID("ia-deco-style-preview"_spr))
+            this->removeChild(preview, true);
+    }
+
     void onIADecoGrief(CCObject*) {
         Mod::get()->setSettingValue<std::string>("style", "GRIEF-inspired");
-        this->refreshPanel();
+        this->openStylePreview(false);
     }
 
     void onIADecoTidal(CCObject*) {
         Mod::get()->setSettingValue<std::string>("style", "TIDAL WAVE-inspired");
-        this->refreshPanel();
+        this->openStylePreview(true);
     }
 
     void onIADecoToggleAssistant(CCObject*) {
@@ -624,10 +845,10 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         constexpr unsigned int kMaxLayoutObjects = 15000;
         const unsigned int objectCount = objects->count();
-        if (objectCount > kMaxLayoutObjects) {
+        if (objectCount >= kMaxLayoutObjects) {
             FLAlertLayer::create(
                 "IA-Deco | LIMIT",
-                "Este layout supera el limite de 15.000 objetos. Reduce la cantidad de objetos del layout y vuelve a generar.",
+                "El nivel ya alcanzo el limite de 15.000 objetos. IA-Deco no agregara mas objetos para evitar superar el limite.",
                 "OK"
             )->show();
             return;
@@ -721,24 +942,22 @@ class $modify(IADecoEditorUI, EditorUI) {
 
         // Use the same planner as the on-screen preview so the proposal and
         // generated positions are based on one shared layout-aware plan.
+        // Stage 2: draft. Stage 3/4: validate collisions, attachment and
+        // spacing against every valid layout object before creating anything.
         const auto proposedPlan = iadeco::buildDecorationPlan(mappedLayout, options);
-        // Reject anchor points that collide with any original object, including
-        // objects omitted from the planner's performance-oriented sample.
-        std::vector<iadeco::PreviewPoint> plan;
-        plan.reserve(proposedPlan.size());
-        for (const auto& candidate : proposedPlan) {
-            bool clear = true;
-            for (const auto& occupied : allOccupiedLayout) {
-                const float dx = candidate.x - occupied.x;
-                const float dy = candidate.y - occupied.y;
-                const float safeRadius = std::clamp(occupied.radius, 0.f, 14.f) + 1.65f;
-                if (dx * dx + dy * dy < safeRadius * safeRadius) {
-                    clear = false;
-                    break;
-                }
-            }
-            if (clear) plan.push_back(candidate);
-        }
+        std::vector<iadeco::PreviewPoint> plan =
+            iadeco::reviewDecorationPlan(allOccupiedLayout, proposedPlan, options);
+
+        // Reserve capacity for every possible object in a cluster, a bridge,
+        // and a Pulse trigger. Six details per anchor is the current maximum;
+        // one bridge and one trigger per anchor are reserved conservatively.
+        // This keeps the final level at or below 15,000 objects, not just the
+        // original layout.
+        constexpr unsigned int kMaxTotalLevelObjects = 15000;
+        const unsigned int availableSlots = kMaxTotalLevelObjects - objectCount;
+        const size_t maxSafeAnchors = static_cast<size_t>(availableSlots / 8u);
+        if (plan.size() > maxSafeAnchors) plan.resize(maxSafeAnchors);
+
         int created = 0;
         int pulseTriggersCreated = 0;
         // All generated decoration shares a fresh group so native Pulse
