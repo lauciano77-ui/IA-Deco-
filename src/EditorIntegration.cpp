@@ -217,6 +217,15 @@ class $modify(IADecoEditorUI, EditorUI) {
             panel->addChild(subtitle, 5);
         }
 
+        auto buildTag = CCLabelBMFont::create("BETA 0.X  //  GD 2.2091", "goldFont.fnt");
+        if (buildTag) {
+            buildTag->setAnchorPoint({ 1.f, 0.5f });
+            buildTag->setPosition({ panelWidth - 49.f, panelHeight - 22.f });
+            buildTag->setScale(0.25f);
+            buildTag->setColor(ccc3(125, 155, 185));
+            panel->addChild(buildTag, 5);
+        }
+
         auto styleLabel = CCLabelBMFont::create("CHOOSE YOUR STYLE", "goldFont.fnt");
         if (styleLabel) {
             styleLabel->setAnchorPoint({ 0.f, 0.5f });
@@ -270,10 +279,14 @@ class $modify(IADecoEditorUI, EditorUI) {
         if (griefCard) {
             griefCard->setPosition({ panelWidth * 0.055f, panelHeight - 143.f });
             panel->addChild(griefCard, 6);
+            auto edge = CCLayerColor::create(ccc4(205, 28, 52, 255), 3.f, 56.f);
+            if (edge) { edge->setPosition({ panelWidth * 0.055f, panelHeight - 143.f }); panel->addChild(edge, 7); }
         }
         if (tidalCard) {
             tidalCard->setPosition({ panelWidth * 0.515f, panelHeight - 143.f });
             panel->addChild(tidalCard, 6);
+            auto edge = CCLayerColor::create(ccc4(35, 220, 255, 255), 3.f, 56.f);
+            if (edge) { edge->setPosition({ panelWidth * 0.515f, panelHeight - 143.f }); panel->addChild(edge, 7); }
         }
 
         if (griefThumb) {
@@ -335,6 +348,18 @@ class $modify(IADecoEditorUI, EditorUI) {
         if (previewFrame) {
             previewFrame->setPosition({ 14.f, previewY });
             panel->addChild(previewFrame, 1);
+        }
+
+        auto previewCaption = CCLabelBMFont::create(
+            tidal ? "OCEAN FLOW // LIVE PREVIEW" : "CRIMSON CORE // LIVE PREVIEW",
+            "goldFont.fnt"
+        );
+        if (previewCaption) {
+            previewCaption->setAnchorPoint({ 0.f, 0.5f });
+            previewCaption->setPosition({ 16.f, previewY + previewHeight - 9.f });
+            previewCaption->setScale(0.30f);
+            previewCaption->setColor(tidal ? ccc3(85, 225, 255) : ccc3(255, 95, 110));
+            panel->addChild(previewCaption, 4);
         }
 
         auto drawing = CCDrawNode::create();
@@ -489,6 +514,23 @@ class $modify(IADecoEditorUI, EditorUI) {
         }
 
         // Flujo simple: elegir estilo, revisar el layout y pulsar GENERAR.
+
+        auto generatePlate = CCLayerColor::create(
+            tidal ? ccc4(5, 100, 135, 255) : ccc4(125, 12, 32, 255),
+            panelWidth * 0.62f, 34.f
+        );
+        if (generatePlate) {
+            generatePlate->setPosition({ panelWidth * 0.19f, 22.f });
+            panel->addChild(generatePlate, 8);
+            auto plateEdge = CCLayerColor::create(
+                tidal ? ccc4(65, 235, 255, 255) : ccc4(255, 65, 85, 255),
+                panelWidth * 0.62f, 2.f
+            );
+            if (plateEdge) {
+                plateEdge->setPosition({ panelWidth * 0.19f, 54.f });
+                panel->addChild(plateEdge, 9);
+            }
+        }
 
         auto generateMenu = CCMenu::create();
         generateMenu->setPosition({ 0.f, 0.f });
