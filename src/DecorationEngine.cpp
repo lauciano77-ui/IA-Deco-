@@ -112,7 +112,7 @@ std::vector<PreviewPoint> buildDecorationPlan(
     std::vector<PreviewPoint> suggestions;
     suggestions.reserve(std::min<size_t>(ordered.size() * 3u, 660u));
 
-    const auto tryAdd = [&](float x, float y, size_t sourceIndex,
+    const auto tryAdd = [&](float x, float y, size_t,
                             std::vector<PreviewPoint>& output) {
         PreviewPoint candidate{
             std::clamp(x, 5.f, 219.f),
