@@ -740,19 +740,22 @@ class $modify(IADecoEditorUI, EditorUI) {
         for (size_t i = 0; i < plan.size(); ++i) {
             const float x = left + ((plan[i].x - 10.f) / 204.f) * layoutWidth;
             const float y = bottom + ((plan[i].y - 6.f) / 64.f) * layoutHeight;
+            // Derive palette and motif rhythm from geometry, not vector order.
+            const float motifCoordinate = plan[i].x * 0.82f + plan[i].y * 0.18f;
+            const int patternStep = static_cast<int>(std::floor(motifCoordinate / 5.f));
 
             // Deliberately use only the known decorative object IDs already
             // used by this prototype; vary the sequence by the selected preset.
             int objectID = 134;
             if (tidal) {
-                switch (i % 4) {
+                switch (patternStep % 4) {
                     case 0: objectID = 157; break;
                     case 1: objectID = 134; break;
                     case 2: objectID = 150; break;
                     default: objectID = 97; break;
                 }
             } else {
-                switch (i % 5) {
+                switch (patternStep % 5) {
                     case 0: objectID = 134; break;
                     case 1: objectID = 97; break;
                     case 2: objectID = 150; break;
@@ -774,7 +777,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                 if (tidal) {
                     // Eight-color tropical ocean palette: cyan, electric blue,
                     // turquoise, aqua, violet, coral and pearl highlights.
-                    switch (i % 8) {
+                    switch (patternStep % 8) {
                         case 0: anchorColor = ccc3(35, 235, 255); break;
                         case 1: anchorColor = ccc3(35, 125, 255); break;
                         case 2: anchorColor = ccc3(40, 255, 205); break;
@@ -784,23 +787,23 @@ class $modify(IADecoEditorUI, EditorUI) {
                         case 6: anchorColor = ccc3(180, 255, 245); break;
                         default: anchorColor = ccc3(235, 250, 255); break;
                     }
-                    glowColor = (i % 4 == 0) ? ccc3(105, 250, 255)
-                        : (i % 4 == 1) ? ccc3(100, 135, 255)
-                        : (i % 4 == 2) ? ccc3(75, 255, 205)
+                    glowColor = (patternStep % 4 == 0) ? ccc3(105, 250, 255)
+                        : (patternStep % 4 == 1) ? ccc3(100, 135, 255)
+                        : (patternStep % 4 == 2) ? ccc3(75, 255, 205)
                         : ccc3(220, 125, 255);
                 } else {
-                    switch (i % 4) {
+                    switch (patternStep % 4) {
                         case 0: anchorColor = ccc3(245, 35, 58); break;
                         case 1: anchorColor = ccc3(120, 8, 25); break;
                         case 2: anchorColor = ccc3(255, 92, 70); break;
                         default: anchorColor = ccc3(205, 18, 38); break;
                     }
-                    glowColor = (i % 2 == 0) ? ccc3(255, 70, 75) : ccc3(160, 8, 30);
+                    glowColor = (patternStep % 2 == 0) ? ccc3(255, 70, 75) : ccc3(160, 8, 30);
                 }
                 added->setObjectColor(anchorColor);
                 // Use Geometry Dash's native object glow, not a fake UI-only
                 // highlight. Sparse glow keeps the mobile editor responsive.
-                if (i % 3 == 0) {
+                if (patternStep % 3 == 0) {
                     added->addEmptyGlow();
                     added->setGlowColor(glowColor);
                     added->setGlowOpacity(static_cast<unsigned char>(
@@ -811,7 +814,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                 // Vary the anchor object itself, not only its surrounding accents.
                 // This gives each generated cluster a different silhouette while
                 // keeping the variation deterministic and reproducible.
-                const float anchorPhase = static_cast<float>(i) * (tidal ? 0.61f : 0.93f);
+                const float anchorPhase = motifCoordinate * (tidal ? 0.122f : 0.186f);
                 const float anchorWave = 0.5f + 0.5f * std::sin(anchorPhase);
                 const float anchorScale = (0.72f + options.complexity * 0.28f) *
                     (0.88f + anchorWave * 0.24f);
@@ -828,7 +831,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                 // editor and are saved with the level.
                 // Give every cluster a slightly different rhythm so the
                 // result does not look like identical stamps repeated in rows.
-                const float phase = static_cast<float>(i) * (tidal ? 0.73f : 1.11f);
+                const float phase = motifCoordinate * (tidal ? 0.146f : 0.222f);
                 const float variation = 0.88f + 0.24f * (0.5f + 0.5f * std::sin(phase));
                 const float detailScale =
                     (0.38f + options.complexity * 0.22f) * variation;
@@ -855,12 +858,12 @@ class $modify(IADecoEditorUI, EditorUI) {
                         accentOne->setScale(detailScale);
                         accentOne->setRotation((tidal ? -24.f : 45.f) + angleVariation);
                         accentOne->setObjectColor(tidal
-                            ? (i % 4 == 0 ? ccc3(80, 255, 225)
-                              : i % 4 == 1 ? ccc3(105, 145, 255)
-                              : i % 4 == 2 ? ccc3(255, 125, 195)
+                            ? (patternStep % 4 == 0 ? ccc3(80, 255, 225)
+                              : patternStep % 4 == 1 ? ccc3(105, 145, 255)
+                              : patternStep % 4 == 2 ? ccc3(255, 125, 195)
                               : ccc3(255, 205, 105))
-                            : (i % 2 == 0 ? ccc3(255, 65, 72) : ccc3(145, 8, 28)));
-                        if (options.effects > 0.68f && i % 7 == 0) {
+                            : (patternStep % 2 == 0 ? ccc3(255, 65, 72) : ccc3(145, 8, 28)));
+                        if (options.effects > 0.68f && patternStep % 7 == 0) {
                             accentOne->addEmptyGlow();
                             accentOne->setGlowColor(tidal ? ccc3(105, 250, 255) : ccc3(255, 80, 85));
                             accentOne->setGlowOpacity(145);
@@ -881,11 +884,11 @@ class $modify(IADecoEditorUI, EditorUI) {
                         accentTwo->setScale(detailScale);
                         accentTwo->setRotation((tidal ? 24.f : -45.f) - angleVariation);
                         accentTwo->setObjectColor(tidal
-                            ? (i % 4 == 0 ? ccc3(185, 255, 255)
-                              : i % 4 == 1 ? ccc3(65, 220, 255)
-                              : i % 4 == 2 ? ccc3(175, 125, 255)
+                            ? (patternStep % 4 == 0 ? ccc3(185, 255, 255)
+                              : patternStep % 4 == 1 ? ccc3(65, 220, 255)
+                              : patternStep % 4 == 2 ? ccc3(175, 125, 255)
                               : ccc3(95, 255, 175))
-                            : (i % 3 == 0 ? ccc3(255, 125, 95) : ccc3(190, 12, 35)));
+                            : (patternStep % 3 == 0 ? ccc3(255, 125, 95) : ccc3(190, 12, 35)));
                         registerGenerated(accentTwoX, accentTwoY);
                         ++created;
                     }
@@ -910,7 +913,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                             centerDetail->setObjectColor(
                                 tidal ? ccc3(220, 255, 255) : ccc3(255, 105, 90)
                             );
-                            if (options.effects > 0.82f && i % 9 == 0) {
+                            if (options.effects > 0.82f && patternStep % 9 == 0) {
                                 centerDetail->addEmptyGlow();
                                 centerDetail->setGlowColor(
                                     tidal ? ccc3(120, 245, 255) : ccc3(255, 75, 80)
@@ -926,7 +929,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                 // Tidal-only micro fins create a more sculpted, multi-layer
                 // ocean cluster. They are deliberately sparse and collision
                 // checked so they read as designed accents, not random spam.
-                if (tidal && options.complexity >= 0.72f && i % 2 == 0) {
+                if (tidal && options.complexity >= 0.72f && patternStep % 2 == 0) {
                     const float finOffsetX = normalizedOffsetX * 1.75f;
                     const float finOffsetY = normalizedOffsetY * 0.42f;
                     const float finScale = 0.24f + options.complexity * 0.12f;
@@ -940,7 +943,7 @@ class $modify(IADecoEditorUI, EditorUI) {
                             fin->setScale(finScale);
                             fin->setRotation(-38.f + angleVariation);
                             fin->setObjectColor(ccc3(55, 225, 255));
-                            if (i % 10 == 0) {
+                            if (patternStep % 10 == 0) {
                                 fin->addEmptyGlow();
                                 fin->setGlowColor(ccc3(70, 220, 255));
                                 fin->setGlowOpacity(125);
