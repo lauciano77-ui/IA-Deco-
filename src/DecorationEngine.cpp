@@ -144,8 +144,9 @@ std::vector<PreviewPoint> buildDecorationPlan(
                 return;
             }
         }
-        // Stable tiny offset breaks up repeated stamps without random placement.
-        const float micro = std::sin(static_cast<float>(sourceIndex) * 1.73f) * 0.28f;
+        // Coordinate-derived micro variation is stable across editor reloads and
+        // independent of the order in which Geometry Dash stores its objects.
+        const float micro = std::sin(candidate.x * 0.31f + candidate.y * 0.17f) * 0.18f;
         candidate.y = std::clamp(candidate.y + micro, 4.f, 70.f);
         output.push_back(candidate);
     };
@@ -158,15 +159,21 @@ std::vector<PreviewPoint> buildDecorationPlan(
         const float normalX = -tangentY;
         const float normalY = tangentX;
 
-        const float phase = static_cast<float>(i) * (tidal ? 0.19f : 0.37f);
+        // Derive every decorative phase from layout coordinates, not object
+        // indices. This prevents the pattern from changing when the editor
+        // enumerates the same layout in a different order.
+        const float contourCoordinate = point.x * 0.82f + point.y * 0.18f;
+        const float phase = contourCoordinate * (tidal ? 0.052f : 0.071f);
         const float wave = std::sin(phase) * (tidal ? 2.4f : 1.25f);
+        const int rhythmCell = static_cast<int>(std::floor(
+            contourCoordinate / (tidal ? 11.f : 14.f)
+        ));
         const float baseOffset = std::clamp(point.radius, 0.f, 14.f) +
             (tidal ? 4.0f : 3.4f) + wave;
 
         // Hold each side for a short arc, then transition smoothly. This avoids
         // the tooth-like left/right alternation of the early prototype.
-        const float sideWave = std::sin(static_cast<float>(i / stride) *
-            (tidal ? 0.105f : 0.16f) + 0.35f);
+        const float sideWave = std::sin(phase * (tidal ? 0.57f : 0.73f) + 0.35f);
         const float side = sideWave >= 0.f ? 1.f : -1.f;
         tryAdd(
             point.x + normalX * baseOffset * side + tangentX * wave * 0.35f,
@@ -177,7 +184,7 @@ std::vector<PreviewPoint> buildDecorationPlan(
         // Secondary flowing ribbon. It is less frequent so the result keeps
         // hierarchy and negative space rather than becoming a field of dots.
         if (complexity > 0.30f &&
-            (i / stride) % (tidal ? 2u : 3u) == 0) {
+            rhythmCell % (tidal ? 2 : 3) == 0) {
             const float outerOffset = baseOffset + (tidal ? 7.0f : 5.5f);
             tryAdd(
                 point.x + normalX * outerOffset * -side,
@@ -189,7 +196,7 @@ std::vector<PreviewPoint> buildDecorationPlan(
         // A third, finer ocean ribbon gives the Tidal preset layered depth.
         // It follows the same contour normal and is sparse enough to preserve
         // readable negative space instead of turning into random object spam.
-        if (tidal && complexity > 0.78f && (i / stride) % 5 == 0) {
+        if (tidal && complexity > 0.78f && rhythmCell % 5 == 0) {
             const float fineOffset = baseOffset + 10.0f;
             tryAdd(
                 point.x + normalX * fineOffset * side + tangentX * wave * 0.55f,
@@ -201,7 +208,7 @@ std::vector<PreviewPoint> buildDecorationPlan(
         // Small bridge accents add rhythm between contour anchors at high detail.
         if (complexity > (tidal ? 0.64f : 0.72f) &&
             i + stride < ordered.size() &&
-            (i / stride) % (tidal ? 3u : 4u) == 0) {
+            rhythmCell % (tidal ? 3 : 4) == 0) {
             const auto& next = ordered[std::min(i + stride, ordered.size() - 1)];
             const float midX = (point.x + next.x) * 0.5f;
             const float midY = (point.y + next.y) * 0.5f;
